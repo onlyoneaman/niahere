@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "fs";
 import { join, basename } from "path";
 import { getNiaHome } from "../utils/paths";
 import { getConfig } from "../utils/config";
@@ -104,6 +104,8 @@ export async function createBackup(silent = false): Promise<string> {
     const stderr = await new Response(tar.stderr).text();
     throw new Error(`tar failed: ${stderr.trim()}`);
   }
+
+  chmodSync(outPath, 0o600);
 
   // Clean up temp db dump
   if (dbDumped) {

@@ -1,5 +1,5 @@
 import * as readline from "readline";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { resolve } from "path";
 import { homedir } from "os";
 import { getNiaHome, getPaths } from "../utils/paths";
@@ -503,7 +503,8 @@ export async function runInit(): Promise<void> {
       config.channels = channels;
     }
 
-    writeFileSync(paths.config, yaml.dump(config, { lineWidth: -1 }));
+    writeFileSync(paths.config, yaml.dump(config, { lineWidth: -1 }), { mode: 0o600 });
+    chmodSync(paths.config, 0o600);
     console.log(`\n  \u2713 wrote ${paths.config}`);
 
     // --- Self files (from defaults/self/ templates) ---

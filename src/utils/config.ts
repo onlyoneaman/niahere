@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import yaml from "js-yaml";
 import { getPaths } from "./paths";
@@ -343,16 +343,25 @@ export function updateRawConfig(fields: Record<string, unknown>): void {
   writeRawConfig(raw);
 }
 
-/** Write a full config object to config.yaml atomically (backup + temp + rename). */
+/** Write a full config object to config.yaml atomically (backup + temp + rename).
+ *  Throws if the current file is not valid YAML: `readRawConfig` reads that as {},
+ *  so writing would replace every other setting with nothing. */
 export function writeRawConfig(raw: Record<string, unknown>): void {
   const { config } = getPaths();
   const dir = dirname(config);
   mkdirSync(dir, { recursive: true });
   if (existsSync(config)) {
-    copyFileSync(config, join(dir, "config.yaml.bak"));
+    try {
+      yaml.load(readFileSync(config, "utf8"));
+    } catch (err) {
+      throw new Error(`${config} is not valid YAML, so it was left unchanged. Fix it and try again.`, { cause: err });
+    }
+    const backup = join(dir, "config.yaml.bak");
+    copyFileSync(config, backup);
+    chmodSync(backup, 0o600);
   }
   const tmp = join(dir, `.config.yaml.tmp.${process.pid}`);
-  writeFileSync(tmp, yaml.dump(raw, { lineWidth: -1 }));
+  writeFileSync(tmp, yaml.dump(raw, { lineWidth: -1 }), { mode: 0o600 });
   renameSync(tmp, config);
   resetConfig();
 }

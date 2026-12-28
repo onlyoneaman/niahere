@@ -1,6 +1,6 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, writeFileSync, rmSync } from "fs";
-import { loadConfig, resetConfig } from "../../src/utils/config";
+import { mkdirSync, readFileSync, statSync, writeFileSync, rmSync } from "fs";
+import { loadConfig, readRawConfig, resetConfig, updateRawConfig } from "../../src/utils/config";
 
 const TEST_DIR = "/tmp/test-nia-config";
 
@@ -192,5 +192,29 @@ describe("loadConfig", () => {
     writeFileSync(`${TEST_DIR}/config.yaml`, `channels:\n  slack:\n    bot_token: test\n`);
     const config = loadConfig();
     expect(config.channels.slack.watch).toBeNull();
+  });
+});
+
+describe("updateRawConfig", () => {
+  const file = `${TEST_DIR}/config.yaml`;
+
+  test("keeps the other settings", () => {
+    writeFileSync(file, "timezone: Asia/Calcutta\nopenai_api_key: sk-test\n");
+    updateRawConfig({ model: "default" });
+    expect(readRawConfig()).toEqual({ timezone: "Asia/Calcutta", openai_api_key: "sk-test", model: "default" });
+  });
+
+  test("refuses to overwrite a file that is not valid YAML", () => {
+    const broken = "openai_api_key: sk-test\n  model: [unclosed\n";
+    writeFileSync(file, broken);
+    expect(() => updateRawConfig({ model: "default" })).toThrow("not valid YAML");
+    expect(readFileSync(file, "utf8")).toBe(broken);
+  });
+
+  test("leaves the config and its backup readable only by the owner", () => {
+    writeFileSync(file, "openai_api_key: sk-test\n", { mode: 0o644 });
+    updateRawConfig({ model: "default" });
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(statSync(`${file}.bak`).mode & 0o777).toBe(0o600);
   });
 });
