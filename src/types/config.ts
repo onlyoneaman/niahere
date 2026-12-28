@@ -2,6 +2,8 @@ export interface TelegramConfig {
   enabled: boolean;
   bot_token: string | null;
   chat_id: number | null;
+  /** Sent as `/start <code>` to claim a bot that has no owner yet. */
+  pairing_code: string | null;
   open: boolean;
 }
 

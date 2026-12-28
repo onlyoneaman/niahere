@@ -14,6 +14,7 @@ import { getMcpServers, type McpSourceContext } from "../mcp";
 import { ActiveEngine } from "../db/models";
 import { log } from "../utils/log";
 import { errMsg, ignore } from "../utils/errors";
+import { canonicalModelName } from "../utils/model-name";
 import { registerActiveHandle, unregisterActiveHandle } from "./active-handles";
 import { resolveChain, buildChain, ChainCursor, describeEntry, providerHealth, type ChainEntry, type AgentSession, type AgentSessionContext, type FailoverScope } from "../agent";
 
@@ -177,8 +178,9 @@ export interface OneShotOptions {
  * on the context alone is overwritten and silently lost.
  */
 export function jobModelRef(jobModel?: string | null, agentModel?: string): string | undefined {
-  if (jobModel) return jobModel;
-  return agentModel ? `claude/${agentModel}` : undefined;
+  if (jobModel) return canonicalModelName(jobModel);
+  if (!agentModel) return undefined;
+  return agentModel.includes("/") ? agentModel : `claude/${agentModel}`;
 }
 
 /** A one-shot run across the chain — no session, no resume. */

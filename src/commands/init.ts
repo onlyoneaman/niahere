@@ -3,6 +3,7 @@ import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, readFil
 import { resolve } from "path";
 import { homedir } from "os";
 import { getNiaHome, getPaths } from "../utils/paths";
+import { newPairingCode, pairingInstructions } from "../utils/pairing";
 import { resetConfig } from "../utils/config";
 import { runMigrations } from "../db/migrate";
 import { closeDb } from "../db/connection";
@@ -138,6 +139,7 @@ export async function runInit(): Promise<void> {
     let telegramToken = "";
     let telegramChatId: number | null = (exTg.chat_id as number) || null;
     let telegramOpen = exTg.open === true;
+    let telegramPairingCode: string | null = null;
 
     const existingToken = (exTg.bot_token as string) || "";
 
@@ -160,7 +162,6 @@ export async function runInit(): Promise<void> {
         if (telegramToken) {
           const openInput = await ask(rl, "Allow anyone to message? (y/n)", "n");
           telegramOpen = openInput.toLowerCase() === "y";
-          console.log("  Tip: Send a message to your bot to activate outbound messaging.");
         }
       }
     }
@@ -474,6 +475,7 @@ export async function runInit(): Promise<void> {
     if (telegramToken) {
       const tg: Record<string, unknown> = { bot_token: telegramToken, open: telegramOpen };
       if (telegramChatId) tg.chat_id = telegramChatId;
+      else tg.pairing_code = telegramPairingCode = (exTg.pairing_code as string) || newPairingCode();
       channels.telegram = tg;
     }
     if (slackBotToken && slackAppToken) {
@@ -554,6 +556,7 @@ export async function runInit(): Promise<void> {
       console.log(`  - nia already running`);
     }
 
+    if (telegramPairingCode) console.log(`\n  Telegram: ${pairingInstructions(telegramPairingCode)}`);
     console.log("\nDone.");
   } finally {
     rl.close();

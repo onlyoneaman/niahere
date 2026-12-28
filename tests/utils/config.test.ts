@@ -23,7 +23,7 @@ describe("loadConfig", () => {
       `model: gpt-5.3-codex-spark\nactive_hours:\n  start: "09:00"\n  end: "22:00"\n`,
     );
     const config = loadConfig();
-    expect(config.model).toBe("gpt-5.3-codex-spark");
+    expect(config.model).toBe("codex/gpt-5.3-codex-spark");
     expect(config.activeHours.start).toBe("09:00");
     expect(config.activeHours.end).toBe("22:00");
   });
@@ -129,12 +129,12 @@ describe("loadConfig", () => {
 
   test("parses fallback_models in order", () => {
     writeFileSync(`${TEST_DIR}/config.yaml`, `fallback_models:\n  - gpt-5.6-sol\n  - sonnet\n`);
-    expect(loadConfig().fallback_models).toEqual(["gpt-5.6-sol", "sonnet"]);
+    expect(loadConfig().fallback_models).toEqual(["codex/gpt-5.6-sol", "claude/sonnet"]);
   });
 
   test("drops blank and non-string fallback_models entries", () => {
     writeFileSync(`${TEST_DIR}/config.yaml`, `fallback_models:\n  - gpt-5.6-sol\n  - ""\n  - 7\n`);
-    expect(loadConfig().fallback_models).toEqual(["gpt-5.6-sol"]);
+    expect(loadConfig().fallback_models).toEqual(["codex/gpt-5.6-sol"]);
   });
 
   test("session finalization defaults to enabled", () => {

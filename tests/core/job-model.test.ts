@@ -10,6 +10,10 @@ describe("jobModelRef", () => {
     expect(jobModelRef("codex/gpt-5.6-sol", "opus")).toBe("codex/gpt-5.6-sol");
   });
 
+  test("the short names in `nia job --help` still work", () => {
+    expect(jobModelRef("haiku", undefined)).toBe("claude/haiku");
+  });
+
   test("an agent's model is a Claude Agent SDK short name, so it names a claude model", () => {
     expect(jobModelRef(null, "opus")).toBe("claude/opus");
   });

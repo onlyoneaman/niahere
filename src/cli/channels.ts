@@ -1,4 +1,5 @@
 import { getConfig, updateRawConfig } from "../utils/config";
+import { newPairingCode, pairingInstructions } from "../utils/pairing";
 import { getPaths } from "../utils/paths";
 import { errMsg } from "../utils/errors";
 import { fail, ICON_PASS, ICON_FAIL, parseArgs } from "../utils/cli";
@@ -74,11 +75,14 @@ export function telegramCommand(): void {
 
     const tg: Record<string, unknown> = { bot_token: token };
     if (chatId) tg.chat_id = Number(chatId);
+    const pairingCode = chatId || getConfig().channels.telegram.chat_id ? null : newPairingCode();
+    if (pairingCode) tg.pairing_code = pairingCode;
     updateRawConfig({ channels: { telegram: tg } });
 
     console.log(`Telegram bot token saved to ${getPaths().config}`);
     if (chatId) console.log(`Chat ID: ${chatId}`);
     console.log("Run `nia restart` to activate.");
+    if (pairingCode) console.log(pairingInstructions(pairingCode));
     return;
   }
 
@@ -88,6 +92,8 @@ export function telegramCommand(): void {
     console.log(`Telegram: configured (...${config.channels.telegram.bot_token.slice(-6)})`);
     if (config.channels.telegram.chat_id) {
       console.log(`  Chat ID: ${config.channels.telegram.chat_id}`);
+    } else if (config.channels.telegram.pairing_code) {
+      console.log(`  No owner yet. ${pairingInstructions(config.channels.telegram.pairing_code)}`);
     }
   } else {
     console.log("Telegram: not configured");

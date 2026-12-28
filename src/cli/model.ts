@@ -1,12 +1,13 @@
 import { isRunning, readPid } from "../core/daemon";
+import { canonicalModelName } from "../utils/model-name";
 import { getConfig, resetConfig, updateRawConfig } from "../utils/config";
 
 function printUsage(): void {
-  console.log("Usage: nia model [default|sonnet|opus|opusplan|haiku|<model-id>]");
+  console.log("Usage: nia model [default|<provider>/<model>]\n  e.g. claude/sonnet, codex/gpt-5.6-sol, gemini. Short names such as sonnet also work.");
 }
 
 export async function modelCommand(argv: string[] = []): Promise<void> {
-  const model = argv[0];
+  const model = argv[0] && canonicalModelName(argv[0]);
 
   if (!model) {
     console.log(`model = ${getConfig().model}`);

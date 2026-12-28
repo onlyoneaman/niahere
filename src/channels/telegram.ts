@@ -11,6 +11,7 @@ import { errMsg, ignore } from "../utils/errors";
 import { getMcpServers } from "../mcp";
 import { classifyMime, validateAttachment, prepareImage } from "../utils/attachment";
 import { getNiaHome } from "../utils/paths";
+import { newPairingCode } from "../utils/pairing";
 import { ChatSessions, chainLock } from "./common/chat-session";
 import { shouldSuppressReply } from "./common/reply";
 import { transcribeAudio } from "./twilio/transcribe";
@@ -30,6 +31,7 @@ class TelegramChannel implements Channel {
   private bot: Bot | null = null;
   private outboundChatId: number | null = null;
   private isOpen = false;
+  private pairingCode: string | null = null;
   private readonly chats = new ChatSessions<number>(
     (chatId) => this.keyOf(chatId),
     () => ({ channel: "telegram", mcpServers: getMcpServers() }),
@@ -43,6 +45,14 @@ class TelegramChannel implements Channel {
 
     this.outboundChatId = config.channels.telegram.chat_id;
     this.isOpen = config.channels.telegram.open;
+    if (!this.outboundChatId) {
+      this.pairingCode = config.channels.telegram.pairing_code;
+      if (!this.pairingCode) {
+        this.pairingCode = newPairingCode();
+        updateRawConfig({ channels: { telegram: { pairing_code: this.pairingCode } } });
+      }
+      log.warn("telegram bot has no owner yet, run `nia telegram` for the pairing code");
+    }
 
     const bot = new Bot(token);
     this.bot = bot;
@@ -101,15 +111,15 @@ class TelegramChannel implements Channel {
   // --- Inbound handlers ---
 
   private async handleStart(ctx: Context): Promise<void> {
-    if (!ctx.chatId || !this.gate(ctx)) return;
-    this.registerOutbound(ctx.chatId);
+    if (!ctx.chatId) return;
+    this.pair(ctx.chatId, ctx.match);
+    if (!this.gate(ctx)) return;
     const state = await this.chats.get(ctx.chatId);
     this.withLock(ctx.chatId, () => this.processMessage(ctx, state, "hi"));
   }
 
   private async handleRestart(ctx: Context): Promise<void> {
     if (!ctx.chatId || !this.gate(ctx)) return;
-    this.registerOutbound(ctx.chatId);
     const state = await this.chats.rotate(ctx.chatId);
     log.info({ chatId: ctx.chatId, room: `tg-${ctx.chatId}-${state.roomIndex}` }, "new telegram conversation");
     await ctx.reply("New conversation started.");
@@ -117,7 +127,6 @@ class TelegramChannel implements Channel {
 
   private async handleText(ctx: Context): Promise<void> {
     if (!ctx.chatId || !ctx.message?.text || !this.gate(ctx)) return;
-    this.registerOutbound(ctx.chatId);
     const state = await this.chats.get(ctx.chatId);
     const text = ctx.message.text;
     this.withLock(ctx.chatId, () => this.processMessage(ctx, state, text));
@@ -125,7 +134,6 @@ class TelegramChannel implements Channel {
 
   private async handlePhoto(ctx: Context): Promise<void> {
     if (!ctx.chatId || !ctx.message?.photo || !this.gate(ctx)) return;
-    this.registerOutbound(ctx.chatId);
     const state = await this.chats.get(ctx.chatId);
     const chatId = ctx.chatId;
     this.withLock(chatId, async () => {
@@ -146,7 +154,6 @@ class TelegramChannel implements Channel {
 
   private async handleDocument(ctx: Context): Promise<void> {
     if (!ctx.chatId || !ctx.message?.document || !this.gate(ctx)) return;
-    this.registerOutbound(ctx.chatId);
     const state = await this.chats.get(ctx.chatId);
     const chatId = ctx.chatId;
     this.withLock(chatId, async () => {
@@ -186,7 +193,6 @@ class TelegramChannel implements Channel {
   private async handleVoice(ctx: Context): Promise<void> {
     const media = ctx.message?.voice ?? ctx.message?.audio;
     if (!ctx.chatId || !media || !this.gate(ctx)) return;
-    this.registerOutbound(ctx.chatId);
     const state = await this.chats.get(ctx.chatId);
     const chatId = ctx.chatId;
     this.withLock(chatId, async () => {
@@ -286,15 +292,17 @@ class TelegramChannel implements Channel {
 
   private isAllowed(chatId: number): boolean {
     if (this.isOpen) return true;
-    if (!this.outboundChatId) return true; // first user always allowed (gets registered)
     return chatId === this.outboundChatId;
   }
 
-  private registerOutbound(chatId: number): void {
-    if (this.outboundChatId) return;
+  /** The owner can run anything on this machine, so being first to message the
+   *  bot is not enough: the code proves access to nia's config. */
+  private pair(chatId: number, payload: unknown): void {
+    if (this.outboundChatId || !this.pairingCode || payload !== this.pairingCode) return;
     this.outboundChatId = chatId;
-    updateRawConfig({ channels: { telegram: { chat_id: chatId } } });
-    log.info({ chatId }, "auto-registered outbound chat ID");
+    this.pairingCode = null;
+    updateRawConfig({ channels: { telegram: { chat_id: chatId, pairing_code: null } } });
+    log.info({ chatId }, "telegram owner paired");
   }
 
   // --- File helpers ---

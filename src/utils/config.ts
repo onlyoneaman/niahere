@@ -4,6 +4,7 @@ import yaml from "js-yaml";
 import { getPaths } from "./paths";
 import { log } from "./log";
 import { DEFAULT_DATABASE_URL } from "../constants";
+import { canonicalModelName } from "./model-name";
 import type { AuthLaneKind, BackendName, Config } from "../types";
 
 const TIME_RE = /^\d{2}:\d{2}$/;
@@ -27,7 +28,7 @@ const DEFAULTS: Config = {
   channels: {
     enabled: true,
     default: "telegram",
-    telegram: { enabled: true, bot_token: null, chat_id: null, open: false },
+    telegram: { enabled: true, bot_token: null, chat_id: null, pairing_code: null, open: false },
     slack: {
       enabled: true,
       bot_token: null,
@@ -96,11 +97,11 @@ export function loadConfig(): Config {
   }
 
   // Model
-  const model = typeof raw.model === "string" ? raw.model : DEFAULTS.model;
+  const model = typeof raw.model === "string" ? canonicalModelName(raw.model) : DEFAULTS.model;
 
   // Ordered fallback models; each one's provider is derived from its name.
   const fallback_models = Array.isArray(raw.fallback_models)
-    ? raw.fallback_models.filter((m): m is string => typeof m === "string" && m.trim().length > 0)
+    ? raw.fallback_models.filter((m): m is string => typeof m === "string" && m.trim().length > 0).map(canonicalModelName)
     : DEFAULTS.fallback_models;
 
   // Timezone
@@ -166,6 +167,8 @@ export function loadConfig(): Config {
   const channelsEnabled = ch.enabled !== false;
 
   const defaultChannel = typeof ch.default === "string" ? ch.default : DEFAULTS.channels.default;
+
+  const tgPairingCode = typeof chTg.pairing_code === "string" ? chTg.pairing_code : null;
 
   // Telegram — env vars override config
   const tgEnabled = chTg.enabled !== false;
@@ -285,7 +288,7 @@ export function loadConfig(): Config {
     channels: {
       enabled: channelsEnabled,
       default: defaultChannel,
-      telegram: { enabled: tgEnabled, bot_token: tgBotToken, chat_id: tgChatId, open: tgOpen },
+      telegram: { enabled: tgEnabled, bot_token: tgBotToken, chat_id: tgChatId, pairing_code: tgPairingCode, open: tgOpen },
       slack: {
         enabled: slEnabled,
         bot_token: slBotToken,

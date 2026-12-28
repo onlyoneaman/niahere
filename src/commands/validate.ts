@@ -5,6 +5,7 @@ import { ICON_PASS as PASS, ICON_FAIL as FAIL, ICON_WARN as WARN } from "../util
 import { buildChain, describeEntry } from "../agent";
 import { PROVIDERS } from "../agent/providers";
 import { resolveModel } from "../agent/models";
+import { canonicalModelName } from "../utils/model-name";
 
 const configuredFallbacks = (raw: Record<string, unknown>): string[] =>
   Array.isArray(raw.fallback_models) ? (raw.fallback_models as unknown[]).filter((m): m is string => typeof m === "string") : [];
@@ -99,15 +100,17 @@ export function validateConfig(): Result {
     }
   }
   const chain = buildChain(
-    typeof raw.model === "string" ? raw.model : "default",
-    Array.isArray(raw.fallback_models) ? (raw.fallback_models as string[]).filter((m) => typeof m === "string") : [],
+    typeof raw.model === "string" ? canonicalModelName(raw.model) : "default",
+    configuredFallbacks(raw).map(canonicalModelName),
   );
   messages.push(`${PASS} model chain: ${chain.map(describeEntry).join(" → ")}`);
 
   // A name no provider owns has nowhere to run, so it is dropped from the
   // chain. Nothing else would say so.
   for (const name of [typeof raw.model === "string" ? raw.model : "default", ...configuredFallbacks(raw)]) {
-    if (!resolveModel(name)) {
+    const ref = canonicalModelName(name);
+    if (ref !== name.trim()) messages.push(`${WARN} "${name}" is the old way to name a model — write ${ref}`);
+    if (!resolveModel(ref)) {
       messages.push(`${FAIL} "${name}": no provider — name it as provider/model (e.g. claude/${name})`);
       ok = false;
     }

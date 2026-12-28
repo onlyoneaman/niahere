@@ -51,7 +51,7 @@ describe("modelCommand", () => {
       restore();
     }
 
-    expect(logs).toEqual(["model = sonnet"]);
-    expect(readFileSync(`${TEST_DIR}/config.yaml`, "utf8")).toContain("model: sonnet");
+    expect(logs).toEqual(["model = claude/sonnet"]);
+    expect(readFileSync(`${TEST_DIR}/config.yaml`, "utf8")).toContain("model: claude/sonnet");
   });
 });
