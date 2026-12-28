@@ -295,6 +295,21 @@ describe("codex continuity", () => {
     expect(await backend.canResume(live, "/tmp")).toBe(true);
     expect(await backend.canResume("019cb324-0000-0000-0000-000000000000", "/tmp")).toBe(false);
   });
+
+  test("names the working directory only when starting, since resume rejects -C", async () => {
+    const calls: string[][] = [];
+    const spawnFn: SpawnFn = (args) => {
+      calls.push(args);
+      return stderrGatedProc([], "stop");
+    };
+    const backend = new CodexBackend({ spawnFn });
+    await collect((await backend.openSession(CTX)).send("x"));
+    await collect((await backend.openSession({ ...CTX, resume: live })).send("x"));
+
+    expect(calls[0]).toContain("-C");
+    expect(calls[1]!.slice(0, 3)).toEqual(["exec", "resume", live]);
+    expect(calls[1]).not.toContain("-C");
+  });
 });
 
 describe("attachmentPaths", () => {

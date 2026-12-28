@@ -263,13 +263,11 @@ class CodexSession implements AgentSession {
     // stack a second copy on every turn.
     const resumable = this._sessionId && findRollout(this._sessionId);
     const prompt = resumable ? text : `${this.ctx.systemPrompt}\n\n---\n\n${text}`;
-    const args = resumable ? ["exec", "resume", this._sessionId!, prompt] : ["exec", prompt];
+    const args = resumable ? ["exec", "resume", this._sessionId!, prompt] : ["exec", prompt, "-C", this.ctx.cwd];
     args.push(
       "--json",
       "--skip-git-repo-check",
       "--dangerously-bypass-approvals-and-sandbox",
-      "-C",
-      this.ctx.cwd,
       "-c",
       `mcp_servers.nia.url="${url}"`,
       "-c",
