@@ -81,7 +81,7 @@ npm run typecheck      # TypeScript type check only
 bun run dev            # Run daemon in foreground
 ```
 
-Test isolation: tests set `NIA_HOME` env var to a temp dir and call `resetConfig()` in cleanup. DB tests use a shared `tests/db/setup.ts` that auto-creates a `niahere_test` database and points config at it. Any test that reaches the database must call `setupTestDb()`; under `bun test` a connection to a database not named `*_test` is refused.
+Test isolation: tests set `NIA_HOME` env var to a temp dir and call `resetConfig()` in cleanup. DB tests use a shared `tests/db/setup.ts` that auto-creates a `niahere_test` database and points config at it. Any test that reaches the database must call `setupTestDb()`; under `bun test` a connection to a database not named `*_test` is refused, and nia's home is a temp folder unless the test sets `NIA_HOME`.
 
 **Keep tests up to date.** When adding, changing, or removing functionality, add, update, or remove the corresponding tests. Good test coverage is expected — don't skip tests for new code paths.
 

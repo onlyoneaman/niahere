@@ -1,10 +1,15 @@
-import { describe, expect, test, afterEach } from "bun:test";
+import { describe, expect, test, afterEach, beforeEach } from "bun:test";
 import {
   activeHandleCount,
   closeAllActiveHandles,
   registerActiveHandle,
   unregisterActiveHandle,
 } from "../../src/core/active-handles";
+
+// The registry is process-wide, and other test files leave engines open.
+beforeEach(async () => {
+  await closeAllActiveHandles("test setup");
+});
 
 afterEach(async () => {
   await closeAllActiveHandles("test cleanup");

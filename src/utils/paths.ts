@@ -1,9 +1,12 @@
 import { resolve } from "path";
-import { homedir } from "os";
+import { homedir, tmpdir } from "os";
 import type { Paths } from "../types";
 
 export function getNiaHome(): string {
-  return process.env.NIA_HOME || resolve(homedir(), ".niahere");
+  if (process.env.NIA_HOME) return process.env.NIA_HOME;
+  // A test that forgets to set NIA_HOME must not write to the user's own files.
+  const base = process.env.NODE_ENV === "test" ? resolve(tmpdir(), "niahere-test-home") : homedir();
+  return resolve(base, ".niahere");
 }
 
 export function getPaths(): Paths {

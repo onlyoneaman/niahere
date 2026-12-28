@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "fs";
+import { tmpdir } from "os";
+import { join } from "path";
 import { findSecret, SECRET_PATTERNS } from "../../src/utils/secrets";
 
 describe("findSecret", () => {
@@ -83,6 +86,17 @@ describe("the write paths that feed every system prompt", () => {
 
   test("an ordinary rule is untouched", async () => {
     const { addRule } = await import("../../src/mcp/tools/misc");
-    expect(addRule("prefer merge commits over squash")).not.toContain("Rejected");
+    const home = mkdtempSync(join(tmpdir(), "nia-rules-"));
+    const saved = process.env.NIA_HOME;
+    process.env.NIA_HOME = home;
+    mkdirSync(join(home, "self"));
+    try {
+      expect(addRule("prefer merge commits over squash")).not.toContain("Rejected");
+      expect(readFileSync(join(home, "self", "rules.md"), "utf8")).toContain("- prefer merge commits over squash");
+    } finally {
+      if (saved === undefined) delete process.env.NIA_HOME;
+      else process.env.NIA_HOME = saved;
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
