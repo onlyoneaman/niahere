@@ -70,8 +70,3 @@ export function credentialEnv(credential: ClaudeCredential, base: Record<string,
   return env;
 }
 
-export function describeCredential(credential: ClaudeCredential): string {
-  if (credential.kind === "oauth_token") return "configured oauth token (subscription, long-lived)";
-  if (credential.kind === "api_key") return "configured API key (metered, billed per token)";
-  return "Claude Code's own login (refreshed by whoever last used the CLI here)";
-}

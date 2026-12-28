@@ -1,7 +1,7 @@
-import { existsSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from "fs";
+import { readdirSync, mkdtempSync, writeFileSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { homedir } from "os";
-import { join, dirname } from "path";
+import { join } from "path";
 import type { AgentBackend, AgentSession, AgentSessionContext, AgentEvent } from "../types";
 import type { Attachment } from "../../types/attachment";
 import type { McpSourceContext } from "../../mcp";
@@ -9,49 +9,26 @@ import { CodexNormalizer } from "./codex-normalize";
 import { mintRun, revokeRun } from "../mcp-endpoint";
 import { scopeOf, parseFailure } from "../failure";
 import { ignore } from "../../utils/errors";
+import { truncate } from "../../utils/format-activity";
+import {
+  attachmentPaths,
+  drainStderr,
+  idleAfter,
+  IDLE,
+  meaningfulStderr as filterStderr,
+  readLines,
+  resolveCliBin,
+  subprocessEnv,
+  type CliProc,
+  type SpawnFn,
+} from "./cli-process";
 
-/**
- * Resolve the codex binary's absolute path. The daemon runs under launchd with a
- * minimal PATH (`/usr/bin:/bin:...`) that excludes nvm/homebrew bins, so a bare
- * `codex` spawn would fail. Search the likely install locations (env override,
- * the runtime's own bin, homebrew, every nvm node bin, bun) and fall back to
- * PATH only as a last resort. Cached after first resolution.
- */
-let cachedCodexBin: string | null = null;
 export function resolveCodexBin(): string {
-  if (cachedCodexBin) return cachedCodexBin;
-  const candidates: string[] = [];
-  if (process.env.CODEX_PATH) candidates.push(process.env.CODEX_PATH);
-  candidates.push(join(dirname(process.execPath), "codex")); // sibling of bun/node
-  candidates.push("/opt/homebrew/bin/codex", "/usr/local/bin/codex");
-  try {
-    const nvm = join(homedir(), ".nvm", "versions", "node");
-    for (const v of readdirSync(nvm)) candidates.push(join(nvm, v, "bin", "codex"));
-  } catch {
-    /* no nvm */
-  }
-  candidates.push(join(homedir(), ".bun", "bin", "codex"));
-  cachedCodexBin = candidates.find((p) => existsSync(p)) ?? "codex";
-  return cachedCodexBin;
-}
-
-/**
- * `codex exec -i` takes a path, not bytes. Channels that cache their uploads to
- * disk (Slack, Telegram) give us one; anything held only in memory cannot be
- * passed without materializing it, so it is reported rather than dropped.
- */
-export function attachmentPaths(attachments?: Attachment[]): { paths: string[]; skipped: number } {
-  const paths: string[] = [];
-  let skipped = 0;
-  for (const a of attachments ?? []) {
-    if (a.sourcePath && existsSync(a.sourcePath)) paths.push(a.sourcePath);
-    else skipped++;
-  }
-  return { paths, skipped };
+  return resolveCliBin("codex", "CODEX_PATH");
 }
 
 /** codex writes rollouts to `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-<ts>-<uuid>.jsonl`. */
-export function codexHome(): string {
+function codexHome(): string {
   return process.env.CODEX_HOME || join(homedir(), ".codex");
 }
 
@@ -81,43 +58,6 @@ export function findRollout(sessionId: string, now: Date = new Date()): string |
   return null;
 }
 
-/** Minimal spawned-process surface, injectable so the session is unit-testable. */
-export interface CliProc {
-  stdout: ReadableStream<Uint8Array>;
-  stderr: ReadableStream<Uint8Array>;
-  exited: Promise<number>;
-  kill(): void;
-}
-export type SpawnFn = (args: string[], opts: { cwd: string; env: Record<string, string> }) => CliProc;
-
-// An allowlist, so a newly-added secret is excluded by default rather than
-// leaking to a third-party subprocess. Codex authenticates via its own
-// ~/.codex login, so it needs no credential of ours.
-const ENV_ALLOW = new Set([
-  "PATH",
-  "HOME",
-  "USER",
-  "LOGNAME",
-  "SHELL",
-  "TERM",
-  "TMPDIR",
-  "TZ",
-  "LANG",
-  "XDG_CONFIG_HOME",
-  "XDG_CACHE_HOME",
-  "XDG_DATA_HOME",
-]);
-const ENV_ALLOW_PREFIX = ["LC_", "CODEX_"];
-
-function subprocessEnv(extra: Record<string, string>): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) {
-    if (v == null) continue;
-    if (ENV_ALLOW.has(k) || ENV_ALLOW_PREFIX.some((p) => k.startsWith(p))) env[k] = v;
-  }
-  return { ...env, ...extra };
-}
-
 function defaultSpawn(args: string[], opts: { cwd: string; env: Record<string, string> }): CliProc {
   const proc = Bun.spawn([resolveCodexBin(), ...args], {
     cwd: opts.cwd,
@@ -137,36 +77,7 @@ function defaultSpawn(args: string[], opts: { cwd: string; env: Record<string, s
   };
 }
 
-/** Takes the reader rather than the stream so the caller can cancel a read that
- *  would otherwise never resolve. */
-async function* readLines(reader: ReadableStreamDefaultReader<Uint8Array>): AsyncGenerator<string> {
-  const decoder = new TextDecoder();
-  let buf = "";
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
-    let idx: number;
-    while ((idx = buf.indexOf("\n")) >= 0) {
-      yield buf.slice(0, idx);
-      buf = buf.slice(idx + 1);
-    }
-  }
-  if (buf.trim()) yield buf;
-}
 
-const IDLE = Symbol("idle");
-
-/** A cancellable deadline, used to race a read that may never resolve. */
-function idleAfter(ms: number): { promise: Promise<typeof IDLE>; cancel: () => void } {
-  let timer: ReturnType<typeof setTimeout>;
-  const promise = new Promise<typeof IDLE>((resolve) => {
-    timer = setTimeout(() => resolve(IDLE), ms);
-  });
-  return { promise, cancel: () => clearTimeout(timer) };
-}
-
-const STDERR_CAP = 16_000;
 
 /** Progress chatter codex writes to stderr on a healthy run. Reporting it as
  *  the cause of a failure is how "Reading additional input from stdin..." came
@@ -183,35 +94,12 @@ const STDERR_NOISE = [
   /^reasoning (effort|summaries):/i,
   /^--------$/,
   /^openai codex v/i,
+  /^at\s/,
 ];
 
 /** Drop the chatter, keep the diagnosis. Empty means codex said nothing useful. */
 export function meaningfulStderr(text: string): string {
-  return text
-    .split("\n")
-    .map((l) => l.trimEnd())
-    .filter((l) => l.trim() && !STDERR_NOISE.some((p) => p.test(l.trim())))
-    .join("\n")
-    .trim();
-}
-
-/**
- * Consume stderr to EOF, keeping only the tail. Must run alongside the process:
- * an undrained pipe blocks the child once its buffer fills.
- */
-function drainStderr(stream: ReadableStream<Uint8Array>): Promise<string> {
-  return (async () => {
-    let out = "";
-    const decoder = new TextDecoder();
-    const reader = stream.getReader();
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      out += decoder.decode(value, { stream: true });
-      if (out.length > STDERR_CAP) out = out.slice(-STDERR_CAP);
-    }
-    return out;
-  })().catch(() => "");
+  return filterStderr(text, STDERR_NOISE);
 }
 
 /** A codex that emits nothing for this long is wedged, not working. */
@@ -290,7 +178,7 @@ class CodexSession implements AgentSession {
       yield { type: "thinking", delta: `${media.skipped} attachment(s) had no file on disk and were not sent to codex` };
     }
 
-    const proc = this.spawnFn(args, { cwd: this.ctx.cwd, env: subprocessEnv({ NIA_MCP_TOKEN: token }) });
+    const proc = this.spawnFn(args, { cwd: this.ctx.cwd, env: subprocessEnv({ NIA_MCP_TOKEN: token }, ["CODEX_"]) });
     this.proc = proc;
 
     // Started now, not after exit: an undrained pipe blocks the child.
@@ -332,9 +220,14 @@ class CodexSession implements AgentSession {
         }
       }
       if (this.idledOut) {
+        // A silent stall usually is not silent: an upstream 429 is retried with
+        // backoff, and the cause sits in stderr while the run looks wedged.
+        // Reporting the timeout alone throws away the only diagnosis there is.
+        const cause = truncate(meaningfulStderr(stderr.soFar()), 400);
+        const stalled = `codex produced no output for ${Math.round(this.idleTimeoutMs / 1000)}s`;
         yield {
           type: "error",
-          message: `codex produced no output for ${Math.round(this.idleTimeoutMs / 1000)}s`,
+          message: cause ? `${stalled}: ${cause}` : stalled,
           retryable: false,
           failover: "provider",
         };
@@ -343,7 +236,7 @@ class CodexSession implements AgentSession {
       const exit = await proc.exited;
       if (this.aborted) throw new Error(this.aborted);
       if (exit !== 0 && !sawTerminal) {
-        const text = meaningfulStderr(await stderr);
+        const text = meaningfulStderr(await stderr.done);
         yield {
           type: "error",
           message: text || `codex exited ${exit} without reporting a cause`,

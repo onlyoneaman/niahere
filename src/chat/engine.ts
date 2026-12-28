@@ -110,8 +110,11 @@ export async function createChatEngine(opts: EngineOptions): Promise<ChatEngine>
   }
 
   // A turn that cannot be served moves down the chain and answers the current
-  // message there (see send()).
-  const chain = resolveChain();
+  // message there (see send()). A schema is a hard requirement — a provider
+  // that cannot enforce one would answer in prose and call it a result — while
+  // subagents are not: a provider without them still answers, it just cannot
+  // delegate.
+  const chain = resolveChain(opts.outputSchema ? { outputSchema: true } : undefined);
   let cursor = new ChainCursor(chain);
 
   let sessionId: string | null = null;

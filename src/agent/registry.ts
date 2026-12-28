@@ -1,21 +1,23 @@
 import type { AgentBackend } from "./types";
 import type { ChainEntry } from "./chain";
-import { ClaudeBackend } from "./backends/claude";
-import { CodexBackend } from "./backends/codex";
-import { codexAvailable } from "./catalog";
+import { PROVIDERS, providerSpec, type Capabilities, type ProviderName } from "./providers";
 import { getConfig } from "../utils/config";
-import { planChain, type ChainDeps, type ProviderName } from "./models";
+import { planChain, type ChainDeps } from "./models";
 
 /** The ONE place backend identity is resolved. */
-let claudeBackend: ClaudeBackend | null = null;
-let codexBackend: CodexBackend | null = null;
+const backends = new Map<ProviderName, AgentBackend>();
 let override: AgentBackend | null = null;
 let chainOverride: ChainEntry[] | null = null;
 
-export function getBackend(name?: ProviderName): AgentBackend {
+export function getBackend(name: ProviderName = "claude"): AgentBackend {
   if (override) return override;
-  if (name === "codex") return (codexBackend ??= new CodexBackend());
-  return (claudeBackend ??= new ClaudeBackend());
+  const existing = backends.get(name);
+  if (existing) return existing;
+  const spec = providerSpec(name);
+  if (!spec) throw new Error(`unknown provider ${name}`);
+  const backend = spec.open();
+  backends.set(name, backend);
+  return backend;
 }
 
 /** Test seam: force `getBackend()` to return a specific backend; null resets. */
@@ -29,9 +31,7 @@ export function setBackendChain(chain: ChainEntry[] | null): void {
 }
 
 export function isAvailable(provider: ProviderName): boolean {
-  if (provider === "claude") return true;
-  if (provider === "codex") return codexAvailable();
-  return false;
+  return providerSpec(provider)?.available() ?? false;
 }
 
 export type { ChainDeps };
@@ -47,9 +47,12 @@ export function buildChain(
   }));
 }
 
-export function resolveChain(): ChainEntry[] {
+/** `requires` narrows the chain to providers that can actually serve the turn. */
+export function resolveChain(requires?: Partial<Capabilities>): ChainEntry[] {
   if (chainOverride) return chainOverride;
   if (override) return [{ backend: override }];
   const cfg = getConfig();
-  return buildChain(cfg.model, cfg.fallback_models);
+  return buildChain(cfg.model, cfg.fallback_models, { available: isAvailable, requires });
 }
+
+export { PROVIDERS };

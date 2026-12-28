@@ -3,6 +3,11 @@ import yaml from "js-yaml";
 import { getPaths } from "../utils/paths";
 import { ICON_PASS as PASS, ICON_FAIL as FAIL, ICON_WARN as WARN } from "../utils/cli";
 import { buildChain, describeEntry } from "../agent";
+import { PROVIDERS } from "../agent/providers";
+import { resolveModel } from "../agent/models";
+
+const configuredFallbacks = (raw: Record<string, unknown>): string[] =>
+  Array.isArray(raw.fallback_models) ? (raw.fallback_models as unknown[]).filter((m): m is string => typeof m === "string") : [];
 
 interface Result {
   ok: boolean;
@@ -98,6 +103,38 @@ export function validateConfig(): Result {
     Array.isArray(raw.fallback_models) ? (raw.fallback_models as string[]).filter((m) => typeof m === "string") : [],
   );
   messages.push(`${PASS} model chain: ${chain.map(describeEntry).join(" → ")}`);
+
+  // A name no provider owns has nowhere to run, so it is dropped from the
+  // chain. Nothing else would say so.
+  for (const name of [typeof raw.model === "string" ? raw.model : "default", ...configuredFallbacks(raw)]) {
+    if (!resolveModel(name)) {
+      messages.push(`${FAIL} "${name}": no provider — name it as provider/model (e.g. claude/${name})`);
+      ok = false;
+    }
+  }
+
+  // Providers
+  const rawProviders = raw.providers;
+  if (rawProviders && typeof rawProviders === "object") {
+    for (const [name, val] of Object.entries(rawProviders as Record<string, unknown>)) {
+      const spec = PROVIDERS.find((p) => p.id === name);
+      if (!spec) {
+        messages.push(`${FAIL} providers.${name}: no such provider`);
+        ok = false;
+        continue;
+      }
+      const auth = (val as { auth?: unknown } | null)?.auth;
+      if (auth === undefined) continue;
+      const lanes = spec.lanes.map((l) => l.kind);
+      if (typeof auth !== "string" || !lanes.includes(auth as (typeof lanes)[number])) {
+        messages.push(`${FAIL} providers.${name}.auth: ${String(auth)} — ${name} offers ${lanes.join(", ")}`);
+        ok = false;
+      } else {
+        const lane = spec.lanes.find((l) => l.kind === auth)!;
+        messages.push(`${PASS} providers.${name}.auth: ${auth} (${lane.billing})`);
+      }
+    }
+  }
 
   // Session finalization
   const sf = raw.session_finalization as Record<string, unknown> | undefined;

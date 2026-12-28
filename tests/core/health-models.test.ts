@@ -14,44 +14,42 @@ function audit(configured: string[], codex: Codex = codexHere) {
 
 describe("auditModelPlan", () => {
   it("reports the chain it will actually walk", () => {
-    const check = audit(["sonnet", "gpt-5.6-sol"]);
-    expect(check).toEqual({ name: "models", status: "ok", detail: "claude:sonnet → codex:gpt-5.6-sol" });
+    const check = audit(["claude/sonnet", "codex/gpt-5.6-sol"]);
+    expect(check).toEqual({
+      name: "models",
+      status: "ok",
+      detail: "claude:sonnet → codex:gpt-5.6-sol → gemini:default",
+    });
   });
 
   it("names the implicit tail a bare config falls back to", () => {
-    expect(audit(["sonnet"]).detail).toBe("claude:sonnet → codex:default");
+    expect(audit(["claude/sonnet"]).detail).toBe("claude:sonnet → codex:default → gemini:default");
   });
 
   it("warns when a fallback model has been retired upstream", () => {
-    const check = audit(["sonnet", "gpt-5-codex"]);
+    const check = audit(["claude/sonnet", "codex/gpt-5-codex"]);
     expect(check.status).toBe("warn");
     expect(check.detail).toContain("gpt-5-codex: retired");
   });
 
   it("fails when the primary model has been retired upstream", () => {
-    const check = audit(["gpt-5-codex"]);
+    const check = audit(["codex/gpt-5-codex"]);
     expect(check.status).toBe("fail");
     expect(check.detail).toContain("gpt-5-codex: retired");
   });
 
   it("never calls a model retired on an unreadable catalog", () => {
-    expect(audit(["sonnet", "gpt-5-codex"], { available: true, slugs: null }).status).toBe("ok");
+    expect(audit(["claude/sonnet", "codex/gpt-5-codex"], { available: true, slugs: null }).status).toBe("ok");
   });
 
   it("warns when a configured codex model has no codex to run on", () => {
-    const check = audit(["sonnet", "gpt-5.6-sol"], { available: false, slugs: null });
+    const check = audit(["claude/sonnet", "codex/gpt-5.6-sol"], { available: false, slugs: null });
     expect(check.status).toBe("warn");
     expect(check.detail).toContain("codex CLI not installed");
   });
 
-  it("warns when config names a provider with no adapter", () => {
-    const check = audit(["sonnet", "gemini-2.5-pro"]);
-    expect(check.status).toBe("warn");
-    expect(check.detail).toContain("no gemini adapter");
-  });
-
   it("leaves an unnamed codex entry alone — it picks its own model", () => {
-    expect(audit(["sonnet", "codex"]).status).toBe("ok");
+    expect(audit(["claude/sonnet", "codex"]).status).toBe("ok");
   });
 });
 

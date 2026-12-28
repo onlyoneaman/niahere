@@ -34,12 +34,17 @@ All config lives in `~/.niahere/config.yaml` with nested channel structure:
 
 ```yaml
 database_url: postgres://localhost:5432/niahere
-model: claude-sonnet-5
-fallback_models: [gpt-5.6-sol]   # optional; provider is derived from each name
+model: claude/sonnet             # provider/model; a bare provider name lets it pick
+fallback_models: [codex/gpt-5.6-sol, gemini]   # optional; tried in order
 timezone: Asia/Calcutta
 log_level: info
 gemini_api_key: ...
 openai_api_key: ...
+providers:                       # optional; per-provider auth lane
+  gemini:
+    auth: api_key                # default when a key is set. vendor_login (the cached Google
+                                 # sign-in) is org-licence only: Google closed it to individual
+                                 # tiers on 2026-06-18
 active_hours:
   start: "11:00"
   end: "02:00"

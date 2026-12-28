@@ -50,22 +50,20 @@ describe("formatChatError", () => {
 });
 
 describe("resolveSdkModel", () => {
-  test("does not pass a model when global config is default", () => {
-    expect(resolveSdkModel()).toBeUndefined();
-  });
-
-  test("uses global config model when set", () => {
-    writeFileSync(`${TEST_DIR}/config.yaml`, "model: sonnet\n");
-    resetConfig();
-
-    expect(resolveSdkModel()).toBe("sonnet");
-  });
-
-  test("context model overrides global config model", () => {
-    writeFileSync(`${TEST_DIR}/config.yaml`, "model: sonnet\n");
-    resetConfig();
-
+  test("passes the chain entry's model through", () => {
     expect(resolveSdkModel("opus")).toBe("opus");
+  });
+
+  test("an entry with no model lets the SDK pick", () => {
+    expect(resolveSdkModel()).toBeUndefined();
+    expect(resolveSdkModel("default")).toBeUndefined();
+  });
+
+  test("never reaches for config, which names a provider that may not be claude", () => {
+    writeFileSync(`${TEST_DIR}/config.yaml`, "model: codex/gpt-5.6-sol\n");
+    resetConfig();
+
+    expect(resolveSdkModel()).toBeUndefined();
   });
 });
 

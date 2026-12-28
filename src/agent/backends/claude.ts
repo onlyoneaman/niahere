@@ -28,10 +28,15 @@ function sessionFileExists(sessionId: string, cwd: string): boolean {
   return existsSync(join(homedir(), ".claude", "projects", encoded, `${sessionId}.jsonl`));
 }
 
-/** Resolve a context/config model to the SDK's `model` option ("default" → unset). */
+/**
+ * The chain entry's model as the SDK's `model` option ("default" → unset).
+ *
+ * It does not fall back to `config.model`: that is a `provider/model` ref, and
+ * on a failed-over turn it names whichever provider the config leads with —
+ * which is how a codex model id could be handed to the Claude SDK.
+ */
 export function resolveSdkModel(model?: string | null): string | undefined {
-  const m = model || getConfig().model;
-  return m && m !== "default" ? m : undefined;
+  return model && model !== "default" ? model : undefined;
 }
 
 export class ClaudeBackend implements AgentBackend {

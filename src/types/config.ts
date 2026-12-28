@@ -102,6 +102,16 @@ export interface SessionFinalizationConfig {
 /** A coding-agent backend Nia can run on. */
 export type BackendName = "claude" | "codex" | "gemini";
 
+/** How a provider should authenticate. `vendor_login` is the CLI's own cached
+ *  sign-in, which is the only subscription lane Gemini and Codex have. */
+export type AuthLaneKind = "oauth_token" | "api_key" | "vendor_login";
+
+export interface ProviderConfig {
+  /** Pin the lane instead of taking the provider's own preference order. A lane
+   *  the provider does not offer is a validation error, not a silent fallback. */
+  auth?: AuthLaneKind;
+}
+
 export interface Config {
   /** The primary model. Its provider is derived from the name — config never
    *  names a backend directly. */
@@ -118,6 +128,8 @@ export interface Config {
   /** Metered per-token billing — a different bill from the subscription. */
   anthropic_api_key: string | null;
   gemini_api_key: string | null;
+  /** Per-provider overrides. Absent means the provider decides for itself. */
+  providers: Partial<Record<BackendName, ProviderConfig>>;
   sessionFinalization: SessionFinalizationConfig;
   channels: ChannelsConfig;
 }

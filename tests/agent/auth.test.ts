@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { claudeAuthStatus, codexAuthStatus, jwtExpiry, REFRESH_WARN_MS, type AuthReader } from "../../src/agent/auth";
+import { claudeAuthStatus, codexAuthStatus, geminiAuthStatus, jwtExpiry, REFRESH_WARN_MS, type AuthReader } from "../../src/agent/auth";
 
 const NOW = Date.parse("2026-08-16T12:00:00Z");
 const hours = (n: number) => n * 3_600_000;
@@ -164,5 +164,41 @@ describe("the auth check agrees with the backend about which credential is used"
     );
     expect(configured.kind).toBe("oauth_token");
     expect(configured.value).toBe("sk-ant-oat-from-config");
+  });
+});
+
+const gcreds = (over: Record<string, unknown>) =>
+  JSON.stringify({ access_token: "a", refresh_token: "r", expiry_date: NOW + hours(1), ...over });
+
+describe("geminiAuthStatus", () => {
+  test("reports how long the Google sign-in has left", () => {
+    const s = geminiAuthStatus(NOW, reader({ "oauth_creds.json": gcreds({}) }));
+    expect(s.state).toBe("ok");
+    expect(s.detail).toContain("Google sign-in");
+  });
+
+  test("a lapsed access token is stale while a refresh token remains", () => {
+    // Google publishes no expiry for the refresh token, so holding one is the
+    // whole signal: the CLI renews itself and nobody has to sign in again.
+    const s = geminiAuthStatus(NOW, reader({ "oauth_creds.json": gcreds({ expiry_date: NOW - hours(9) }) }));
+    expect(s.state).toBe("stale");
+    expect(s.detail).toContain("renewable");
+  });
+
+  test("a lapsed token with nothing to renew it is expired", () => {
+    const s = geminiAuthStatus(
+      NOW,
+      reader({ "oauth_creds.json": gcreds({ expiry_date: NOW - hours(9), refresh_token: "" }) }),
+    );
+    expect(s.state).toBe("expired");
+    expect(s.detail).toContain("sign in again");
+  });
+
+  test("no credentials file means not signed in, not broken", () => {
+    expect(geminiAuthStatus(NOW, reader({})).state).toBe("unknown");
+  });
+
+  test("an unreadable file says so rather than guessing", () => {
+    expect(geminiAuthStatus(NOW, reader({ "oauth_creds.json": "not json" })).state).toBe("unknown");
   });
 });

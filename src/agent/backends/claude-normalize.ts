@@ -35,7 +35,7 @@ const DEAD_TURNS: Record<string, FailoverScope | undefined> = {
  * failures that named no cause and so raised no question. Anything the message
  * still carries beats a word that means nothing.
  */
-export function describeFailure(msg: {
+function describeFailure(msg: {
   errors?: unknown;
   subtype?: unknown;
   stop_reason?: unknown;

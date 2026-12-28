@@ -8,9 +8,11 @@ import { localTime } from "../utils/time";
 import { withRetry } from "../utils/retry";
 import { codexAvailable, codexModelSlugs } from "../agent/catalog";
 import { providerHealth } from "../agent/health";
-import { claudeAuthStatus, codexAuthStatus, type AuthStatus } from "../agent/auth";
+import { type AuthStatus } from "../agent/auth";
+import { PROVIDERS } from "../agent/providers";
+import { isAvailable } from "../agent/registry";
 import { auditDelivery } from "./delivery";
-import { IMPLEMENTED, describeRef, planChain, resolveModel, type ModelRef } from "../agent/models";
+import { describeRef, planChain, resolveModel, type ModelRef } from "../agent/models";
 
 export type { Check, CheckStatus } from "../types/health";
 import type { Check } from "../types/health";
@@ -87,8 +89,8 @@ export function auditModelPlan(
   configured.forEach((name, i) => {
     const ref = resolveModel(name);
     let problem: string | null = null;
-    if (!IMPLEMENTED.includes(ref.provider)) {
-      problem = `${name}: no ${ref.provider} adapter`;
+    if (!ref) {
+      problem = `${name}: no provider — name it as provider/model`;
     } else if (ref.provider === "codex" && !codex.available) {
       problem = `${name}: codex CLI not installed`;
     } else if (ref.provider === "codex" && ref.model && codex.slugs && !codex.slugs.includes(ref.model)) {
@@ -253,9 +255,7 @@ export async function runHealthChecks(): Promise<Check[]> {
 
   // Model chain
   const codex = codexAvailable();
-  const plan = planChain(config.model, config.fallback_models, {
-    available: (p) => (p === "codex" ? codex : p === "claude"),
-  });
+  const plan = planChain(config.model, config.fallback_models, { available: isAvailable });
   const needsCatalog = plan.some((r) => r.provider === "codex" && r.model);
   checks.push(
     auditModelPlan([config.model, ...config.fallback_models], plan, {
@@ -264,7 +264,9 @@ export async function runHealthChecks(): Promise<Check[]> {
     }),
   );
 
-  const auth = [claudeAuthStatus(), codexAuthStatus()];
+  // Only providers that can actually run here: a sign-in report for a CLI that
+  // is not installed is noise, not news.
+  const auth = PROVIDERS.filter((p) => p.available()).map((p) => p.authStatus());
   checks.push(auditAuth(auth));
   const primary = auth.find((a) => a.provider === plan[0]?.provider);
   checks.push(auditFailover(providerHealth.fallbackStreakMs(), providerHealth.lastServer(), primary));

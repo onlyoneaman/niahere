@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
-import type { ProviderName } from "./models";
+import type { BackendName as ProviderName } from "../types/config";
 import { resolveClaudeCredential } from "./credentials";
+import { geminiOauthPath } from "./backends/gemini";
 import { getConfig } from "../utils/config";
 
 /**
@@ -56,11 +57,11 @@ function credentialConfig(): { anthropic_oauth_token: string | null; anthropic_a
   }
 }
 
-export function claudeCredentialsPath(): string {
+function claudeCredentialsPath(): string {
   return join(homedir(), ".claude", ".credentials.json");
 }
 
-export function codexAuthPath(): string {
+function codexAuthPath(): string {
   return join(process.env.CODEX_HOME || join(homedir(), ".codex"), "auth.json");
 }
 
@@ -154,6 +155,30 @@ export function codexAuthStatus(now: number = Date.now(), reader: AuthReader = d
   return { ...base, state: "ok", detail: `${mode}, valid for ${ago(exp - now)}` };
 }
 
+export function geminiAuthStatus(now: number = Date.now(), reader: AuthReader = defaultReader): AuthStatus {
+  const base = { provider: "gemini" as const };
+  const path = geminiOauthPath();
+  if (!reader.exists(path)) return { ...base, state: "unknown", detail: "not signed in" };
+
+  let creds: Record<string, unknown>;
+  try {
+    creds = JSON.parse(reader.read(path)) as Record<string, unknown>;
+  } catch {
+    return { ...base, state: "unknown", detail: "credentials file is not readable JSON" };
+  }
+
+  const access = typeof creds.expiry_date === "number" ? creds.expiry_date : undefined;
+  // Google stores no expiry for the refresh token, so its presence is the whole
+  // signal: with one the CLI renews itself and no human has to sign in again.
+  const renewable = typeof creds.refresh_token === "string" && creds.refresh_token.length > 0;
+  const status = { ...base, accessExpiresAt: access };
+
+  if (access === undefined) return { ...status, state: "unknown", detail: "credentials file carries no expiry" };
+  if (access > now) return { ...status, state: "ok", detail: `Google sign-in, valid for ${ago(access - now)}` };
+  if (renewable) return { ...status, state: "stale", detail: `access token lapsed ${ago(now - access)} ago, renewable` };
+  return { ...status, state: "expired", detail: `sign-in expired ${ago(now - access)} ago — run \`gemini\` to sign in again` };
+}
+
 /** `exp` out of a JWT payload, in ms. Signature is irrelevant here — we are
  *  reading our own stored token, not trusting one. */
 export function jwtExpiry(token: string | undefined): number | undefined {
@@ -167,8 +192,3 @@ export function jwtExpiry(token: string | undefined): number | undefined {
   }
 }
 
-export function authStatusFor(provider: ProviderName, now?: number, reader?: AuthReader): AuthStatus {
-  if (provider === "codex") return codexAuthStatus(now, reader);
-  if (provider === "claude") return claudeAuthStatus(now, reader);
-  return { provider, state: "unknown", detail: "no adapter" };
-}

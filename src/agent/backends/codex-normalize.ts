@@ -15,7 +15,7 @@ import { estimateCodexCost } from "../pricing";
  * skill budget) and are dropped.
  */
 /** codex answers a schema by making its final message the JSON object. */
-export function parseStructured(text: string): unknown {
+function parseStructured(text: string): unknown {
   const trimmed = text.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
   if (!trimmed) return undefined;
   try {

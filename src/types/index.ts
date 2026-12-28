@@ -7,6 +7,9 @@ export type { Channel, ChannelFactory, Outbound, OutboundMedia, Recipient } from
 export type { ChatState } from "./chat-state";
 export type {
   Config,
+  AuthLaneKind,
+  BackendName,
+  ProviderConfig,
   ChannelsConfig,
   TelegramConfig,
   SlackConfig,

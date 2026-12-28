@@ -15,7 +15,7 @@ import { ActiveEngine } from "../db/models";
 import { log } from "../utils/log";
 import { errMsg, ignore } from "../utils/errors";
 import { registerActiveHandle, unregisterActiveHandle } from "./active-handles";
-import { resolveChain, ChainCursor, describeEntry, providerHealth, type ChainEntry, type AgentSession, type AgentSessionContext, type FailoverScope } from "../agent";
+import { resolveChain, buildChain, ChainCursor, describeEntry, providerHealth, type ChainEntry, type AgentSession, type AgentSessionContext, type FailoverScope } from "../agent";
 
 export { buildWorkingMemory } from "./job-prompt";
 
@@ -167,6 +167,20 @@ export interface OneShotOptions {
   activeRoom?: string;
 }
 
+/**
+ * The model a job asked to run on, as a ref, or undefined for the configured
+ * chain. `job.model` is already a Nia ref; an agent's `model:` is a Claude Agent
+ * SDK short name (haiku/sonnet/opus), so it names a Claude model.
+ *
+ * The result has to lead the chain rather than ride the session context:
+ * `runEntry` sets the model from the entry it is running, so an override carried
+ * on the context alone is overwritten and silently lost.
+ */
+export function jobModelRef(jobModel?: string | null, agentModel?: string): string | undefined {
+  if (jobModel) return jobModel;
+  return agentModel ? `claude/${agentModel}` : undefined;
+}
+
 /** A one-shot run across the chain — no session, no resume. */
 export async function runOneShot(opts: OneShotOptions): Promise<RunnerOutput> {
   const sessionCtx: AgentSessionContext = {
@@ -263,8 +277,7 @@ export async function runJob(job: JobInput, onActivity?: ActivityCallback): Prom
 
     const jobPrompt = buildJobPrompt(job);
 
-    // Model priority: job.model > agent.model > config.model
-    const resolvedModel = job.model || agentModel || config.model;
+    const override = jobModelRef(job.model, agentModel);
 
     const jobSourceCtx: McpSourceContext = { jobName: job.name, channel: "system" };
 
@@ -276,12 +289,12 @@ export async function runJob(job: JobInput, onActivity?: ActivityCallback): Prom
       channel: "system",
       systemPrompt,
       cwd,
-      model: resolvedModel,
       mcpServers: (getMcpServers(jobSourceCtx) as Record<string, unknown> | undefined) ?? undefined,
       source: jobSourceCtx,
       resume: false,
     };
-    output = await runJobAcrossChain(resolveChain(), sessionCtx, jobPrompt, onActivity, room);
+    const chain = override ? buildChain(override, config.fallback_models) : resolveChain();
+    output = await runJobAcrossChain(chain, sessionCtx, jobPrompt, onActivity, room);
 
     const duration_ms = Math.round(performance.now() - startMs);
     const ok = !output.error;

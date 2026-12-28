@@ -4,7 +4,7 @@ import yaml from "js-yaml";
 import { getPaths } from "./paths";
 import { log } from "./log";
 import { DEFAULT_DATABASE_URL } from "../constants";
-import type { Config } from "../types";
+import type { AuthLaneKind, BackendName, Config } from "../types";
 
 const TIME_RE = /^\d{2}:\d{2}$/;
 
@@ -18,6 +18,7 @@ const DEFAULTS: Config = {
   anthropic_oauth_token: null,
   anthropic_api_key: null,
   gemini_api_key: null,
+  providers: {},
   sessionFinalization: {
     enabled: true,
     memoryConsolidation: true,
@@ -256,6 +257,19 @@ export function loadConfig(): Config {
     if (Object.keys(slWatch).length === 0) slWatch = null;
   }
 
+  // A lane the provider does not offer is caught by `nia validate`, which can
+  // name it; parsing keeps whatever was written so the check has something to
+  // report rather than a silently emptied field.
+  const providers: Config["providers"] = {};
+  const rawProviders = raw.providers;
+  if (rawProviders && typeof rawProviders === "object") {
+    for (const [name, val] of Object.entries(rawProviders as Record<string, unknown>)) {
+      if (!val || typeof val !== "object") continue;
+      const auth = (val as { auth?: unknown }).auth;
+      if (typeof auth === "string") (providers as Record<string, { auth?: AuthLaneKind }>)[name] = { auth: auth as AuthLaneKind };
+    }
+  }
+
   return {
     model,
     fallback_models,
@@ -266,6 +280,7 @@ export function loadConfig(): Config {
     anthropic_oauth_token,
     anthropic_api_key,
     gemini_api_key,
+    providers,
     sessionFinalization,
     channels: {
       enabled: channelsEnabled,

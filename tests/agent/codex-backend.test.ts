@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { CodexBackend, resolveCodexBin, meaningfulStderr, findRollout, attachmentPaths, type CliProc, type SpawnFn } from "../../src/agent/backends/codex";
+import { CodexBackend, resolveCodexBin, meaningfulStderr, findRollout } from "../../src/agent/backends/codex";
+import { attachmentPaths, type CliProc, type SpawnFn } from "../../src/agent/backends/cli-process";
 import { startMcpEndpoint, stopMcpEndpoint, liveRunCount } from "../../src/agent/mcp-endpoint";
 import type { AgentEvent, AgentSessionContext } from "../../src/agent/types";
 

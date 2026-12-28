@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { runJobAcrossChain } from "../../src/core/runner";
-import { CodexBackend, type CliProc, type SpawnFn } from "../../src/agent/backends/codex";
+import { CodexBackend } from "../../src/agent/backends/codex";
+import { type CliProc, type SpawnFn } from "../../src/agent/backends/cli-process";
 import { startMcpEndpoint, stopMcpEndpoint } from "../../src/agent/mcp-endpoint";
 import { providerHealth } from "../../src/agent/health";
 import type { AgentBackend, AgentEvent, AgentSessionContext } from "../../src/agent";
