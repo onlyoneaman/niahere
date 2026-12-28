@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.15] - 2026-12-28
+
+### Security
+
+- **Dependencies updated past every known advisory** — this includes the MCP SDK, zod, sharp and cron-parser, plus the indirect packages in the lockfile. `bun audit` went from 146 findings to none.
+- **`config.yaml`, its `.bak` and backup archives were readable by other users on the machine** — they hold API keys, so nia now writes them readable only by their owner. An existing `config.yaml` is tightened the next time nia writes it.
+
+### Fixed
+
+- **Codex failed from the second message on** — `codex exec resume` does not accept `-C`, so every resumed turn exited with a usage error. The flag is now sent only when a session starts.
+- **Changing one setting could erase the rest** — with a typo in `config.yaml`, nia read the file as empty and wrote back only the new setting. It now leaves the file alone and says it is not valid YAML.
+
 ## [0.5.14] - 2026-08-22
 
 ### Fixed
