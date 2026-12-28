@@ -1,5 +1,5 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "fs";
-import { homedir, tmpdir } from "os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "fs";
+import { homedir } from "os";
 import { join } from "path";
 import type { AgentBackend, AgentSession, AgentSessionContext, AgentEvent } from "../types";
 import type { AuthLaneKind, Config } from "../../types/config";
@@ -11,6 +11,7 @@ import { scopeOf, parseFailure } from "../failure";
 import { ignore } from "../../utils/errors";
 import { truncate } from "../../utils/format-activity";
 import { getConfig } from "../../utils/config";
+import { getNiaHome } from "../../utils/paths";
 import {
   drainStderr,
   idleAfter,
@@ -27,14 +28,20 @@ export function resolveGeminiBin(): string {
   return resolveCliBin("gemini", "GEMINI_PATH");
 }
 
-function geminiHome(): string {
-  return join(homedir(), ".gemini");
+/** `GEMINI_CLI_HOME` for nia's runs: its own settings and sessions, apart from
+ *  the ones the user has in ~/.gemini. */
+function cliHome(): string {
+  return join(getNiaHome(), "gemini");
 }
 
-/** Where the CLI caches the "Sign in with Google" credential — the only lane
- *  that rides a Google AI Pro/Ultra subscription. */
+function geminiHome(): string {
+  return join(cliHome(), ".gemini");
+}
+
+/** Where the CLI caches the "Sign in with Google" credential, written when the
+ *  user signs in themselves. */
 export function geminiOauthPath(): string {
-  return join(geminiHome(), "oauth_creds.json");
+  return join(homedir(), ".gemini", "oauth_creds.json");
 }
 
 /**
@@ -145,22 +152,37 @@ export function geminiCredential(
 }
 
 /**
- * The per-run system settings file. System scope wins Gemini's settings merge,
- * so this is how Nia asserts the auth lane and reaches its own tools without
- * touching the user's config. `mcpServers` merges shallowly, so the user's
- * other servers survive.
+ * Nia's Gemini settings: the auth lane, and the way to its own tools. The CLI
+ * expands `$NAME` in settings, so the per-run endpoint and token stay in the
+ * environment and concurrent runs can share this file.
+ *
+ * System settings cannot carry this: the CLI ignores that file unless root
+ * owns it.
  */
-export function systemSettings(authType: GeminiAuthType, mcpUrl: string, token: string): string {
+export function cliSettings(authType: GeminiAuthType): string {
   return JSON.stringify({
     security: { auth: { selectedType: authType } },
     mcpServers: {
       nia: {
-        httpUrl: mcpUrl,
-        headers: { Authorization: `Bearer ${token}` },
+        httpUrl: "$NIA_MCP_URL",
+        headers: { Authorization: "Bearer $NIA_MCP_TOKEN" },
         trust: true,
       },
     },
   });
+}
+
+function prepareCliHome(authType: GeminiAuthType): void {
+  const dir = geminiHome();
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const tmp = join(dir, `.settings.${process.pid}.${Date.now()}.tmp`);
+  writeFileSync(tmp, cliSettings(authType), { mode: 0o600 });
+  renameSync(tmp, join(dir, "settings.json"));
+
+  const signIn = join(dir, "oauth_creds.json");
+  if (authType === "oauth-personal" && existsSync(geminiOauthPath()) && !existsSync(signIn)) {
+    symlinkSync(geminiOauthPath(), signIn);
+  }
 }
 
 function defaultSpawn(args: string[], opts: { cwd: string; env: Record<string, string> }): CliProc {
@@ -238,13 +260,9 @@ class GeminiSession implements AgentSession {
     // A minted token is a live bearer credential into Nia's tools, so it is
     // revoked even when the run never starts.
     let credential: GeminiCredential;
-    let settingsDir: string;
-    let settingsPath: string;
     try {
       credential = this.credential();
-      settingsDir = mkdtempSync(join(tmpdir(), "nia-gemini-"));
-      settingsPath = join(settingsDir, "settings.json");
-      writeFileSync(settingsPath, systemSettings(credential.authType, url, token), { mode: 0o600 });
+      prepareCliHome(credential.authType);
     } catch (err) {
       revokeRun(token);
       throw err;
@@ -274,7 +292,9 @@ class GeminiSession implements AgentSession {
     const proc = this.spawnFn(args, {
       cwd: this.ctx.cwd,
       env: subprocessEnv({
-        GEMINI_CLI_SYSTEM_SETTINGS_PATH: settingsPath,
+        GEMINI_CLI_HOME: cliHome(),
+        NIA_MCP_URL: url,
+        NIA_MCP_TOKEN: token,
         ...(credential.apiKey ? { GEMINI_API_KEY: credential.apiKey } : {}),
       }),
     });
@@ -346,7 +366,6 @@ class GeminiSession implements AgentSession {
     } finally {
       await ignore(stdout.cancel(), "cancel gemini stdout reader");
       revokeRun(token);
-      rmSync(settingsDir, { recursive: true, force: true });
       this.proc = null;
     }
   }

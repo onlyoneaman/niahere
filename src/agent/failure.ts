@@ -35,6 +35,7 @@ const PROVIDER_SCOPED = [
   /\b(401 unauthorized|403 forbidden)\b/i,
   /\bstatus:? (401|403)\b/i,
   /(usage limit reached|quota exceeded)/i,
+  /\bcredits? (balance )?(is|are) (depleted|exhausted|too low)/i,
   /\b(usagelimitreached|quotaexceeded)\b/i,
   /\b(econnrefused|enotfound|etimedout|econnreset)\b/i,
   /connection (refused|reset|timed out)/i,

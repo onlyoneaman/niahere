@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import {
@@ -7,7 +7,7 @@ import {
   findSessionFile,
   meaningfulStderr,
   resolveGeminiBin,
-  systemSettings,
+  cliSettings,
   geminiCredential,
 } from "../../src/agent/backends/gemini";
 import { type CliProc, type SpawnFn } from "../../src/agent/backends/cli-process";
@@ -51,10 +51,19 @@ const DONE = [
   JSON.stringify({ type: "result", status: "success", stats: { input_tokens: 9, cached: 0, input: 9, output_tokens: 3 } }),
 ];
 
+const home = mkdtempSync(join(tmpdir(), "nia-gemini-test-"));
+const savedHome = process.env.NIA_HOME;
+
 beforeAll(async () => {
+  process.env.NIA_HOME = home;
   await startMcpEndpoint();
 });
-afterAll(() => stopMcpEndpoint());
+afterAll(() => {
+  stopMcpEndpoint();
+  if (savedHome === undefined) delete process.env.NIA_HOME;
+  else process.env.NIA_HOME = savedHome;
+  rmSync(home, { recursive: true, force: true });
+});
 
 describe("resolveGeminiBin", () => {
   test("resolves to an absolute path that exists, or the bare 'gemini' fallback", () => {
@@ -64,17 +73,16 @@ describe("resolveGeminiBin", () => {
   });
 });
 
-describe("systemSettings", () => {
+describe("cliSettings", () => {
   test("pins the auth lane so an interactive choice cannot redirect a run", () => {
-    const parsed = JSON.parse(systemSettings("oauth-personal", "http://127.0.0.1:1/mcp", "tok"));
-    expect(parsed.security.auth.selectedType).toBe("oauth-personal");
+    expect(JSON.parse(cliSettings("oauth-personal")).security.auth.selectedType).toBe("oauth-personal");
   });
 
-  test("carries the endpoint and its bearer token, and trusts the server", () => {
-    const parsed = JSON.parse(systemSettings("oauth-personal", "http://127.0.0.1:1/mcp", "tok"));
-    expect(parsed.mcpServers.nia.httpUrl).toBe("http://127.0.0.1:1/mcp");
-    expect(parsed.mcpServers.nia.headers.Authorization).toBe("Bearer tok");
-    expect(parsed.mcpServers.nia.trust).toBe(true);
+  test("reaches nia's tools through the environment, so no token is written to disk", () => {
+    const { nia } = JSON.parse(cliSettings("oauth-personal")).mcpServers;
+    expect(nia.httpUrl).toBe("$NIA_MCP_URL");
+    expect(nia.headers.Authorization).toBe("Bearer $NIA_MCP_TOKEN");
+    expect(nia.trust).toBe(true);
   });
 });
 
@@ -172,7 +180,8 @@ describe("gemini subprocess environment", () => {
 
     expect(env.PATH).toBeDefined();
     expect(env.HOME).toBeDefined();
-    expect(env.GEMINI_CLI_SYSTEM_SETTINGS_PATH).toBeDefined();
+    expect(env.GEMINI_CLI_HOME).toBe(join(home, "gemini"));
+    expect(env.NIA_MCP_TOKEN).toBeDefined();
     expect(env.GEMINI_API_KEY).toBeUndefined();
     expect(env.GOOGLE_API_KEY).toBeUndefined();
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
@@ -183,7 +192,7 @@ describe("gemini subprocess environment", () => {
     let settings = "";
     const spawnFn: SpawnFn = (_args, opts) => {
       env = opts.env;
-      settings = readFileSync(opts.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH!, "utf8");
+      settings = readFileSync(join(opts.env.GEMINI_CLI_HOME!, ".gemini", "settings.json"), "utf8");
       return fakeProc(DONE);
     };
     const credential = () => ({ authType: "gemini-api-key" as const, billing: "metered" as const, apiKey: "billed" });
@@ -219,24 +228,24 @@ describe("GeminiSession", () => {
     await session.close();
   });
 
-  test("cleans up the settings file it wrote, token and all", async () => {
+  test("keeps its settings private and the token out of them", async () => {
     let settingsPath = "";
+    let token = "";
     const spawnFn: SpawnFn = (_args, opts) => {
-      settingsPath = opts.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH!;
-      expect(existsSync(settingsPath)).toBe(true);
+      settingsPath = join(opts.env.GEMINI_CLI_HOME!, ".gemini", "settings.json");
+      token = opts.env.NIA_MCP_TOKEN!;
       return fakeProc(DONE);
     };
     const session = await new GeminiBackend({ spawnFn }).openSession(CTX);
     await collect(session.send("x"));
-    expect(existsSync(settingsPath)).toBe(false);
+    expect(statSync(settingsPath).mode & 0o777).toBe(0o600);
+    expect(readFileSync(settingsPath, "utf8")).not.toContain(token);
   });
 
-  test("leaves no settings directory behind when the run fails", async () => {
-    const before = readdirSync(tmpdir()).filter((f) => f.startsWith("nia-gemini-")).length;
-    const spawnFn: SpawnFn = () => fakeProc([], 1, "boom");
+  test("a run that failed to start moves on to the next provider when the account is out of credits", async () => {
+    const spawnFn: SpawnFn = () => fakeProc([], 1, "[API Error: Your prepayment credits are depleted.]");
     const session = await new GeminiBackend({ spawnFn }).openSession(CTX);
-    await collect(session.send("x"));
-    expect(readdirSync(tmpdir()).filter((f) => f.startsWith("nia-gemini-")).length).toBe(before);
+    expect((await collect(session.send("x"))).at(-1)).toMatchObject({ type: "error", failover: "provider" });
   });
 
   test("passes the configured model through and omits it when unset", async () => {
