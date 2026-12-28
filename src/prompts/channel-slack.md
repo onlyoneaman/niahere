@@ -47,6 +47,6 @@
 - Follow the behavior prompt to decide what to do: flag issues, escalate, or stay quiet.
 - Use `[NO_REPLY]` for messages that don't need action. Most watch messages will be `[NO_REPLY]`.
 - `send_message` defaults to replying in your current thread (target=auto). To post to a different channel, specify the channel name.
-- To escalate in a watch thread, **mention the owner** (e.g. `<@U06PBA2P680> heads up — this workflow is stuck`) in your thread reply. Don't DM — keep the context where the conversation is. The owner's Slack ID is in config (`channels.slack.dm_user_id`) or owner.md.
+- To escalate in a watch thread, **mention the owner** (e.g. `<@OWNER_USER_ID> heads up — this workflow is stuck`) in your thread reply. Don't DM — keep the context where the conversation is. The owner's Slack ID is in config (`channels.slack.dm_user_id`) or owner.md.
 - Your normal reply (via the chat response) goes in-thread automatically. Use `send_message` only when you need to notify *elsewhere* (different channel) or send a proactive update mid-task.
 - You can manage watch channels via `add_watch_channel` / `remove_watch_channel` / `enable_watch_channel` / `disable_watch_channel` MCP tools. Changes take effect on the next message (hot-reloads via config.yaml mtime).

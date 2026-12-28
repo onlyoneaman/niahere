@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.6.0] - 2026-12-28
+
+### Added
+
+- **Gemini as a third provider** — jobs and chats can run on the Gemini CLI, with nia's own tools available to it. It uses `gemini_api_key`, which is billed per use, and joins the end of the fallback chain when it is available.
+- **Models are named `provider/model`** — for example `claude/sonnet` or `codex/gpt-5.6-sol`. The older names (`sonnet`, `gpt-5.6-sol`) still work, and `nia validate` shows the new form.
+- **`code-review` has a simplicity mode** — it looks for code that can be deleted.
+
+### Security
+
+- **A new Telegram bot no longer belongs to whoever messages it first** — nia prints a one-time code, and only `/start <code>` claims the bot. Bots that already have a `chat_id` are unaffected.
+
+### Fixed
+
+- **A model set on a job or agent was ignored** — it now leads the fallback chain for that run.
+- **An account out of credits stopped the run** — nia now moves on to the next provider.
+
 ## [0.5.16] - 2026-12-28
 
 ### Security

@@ -149,7 +149,7 @@ Users then run `/add-discord` on their fork and get clean code that does exactly
 - [Bun](https://bun.sh) runtime (auto-installed if missing)
 - PostgreSQL (`nia db setup` handles installation)
 - Claude API access (via `@anthropic-ai/claude-agent-sdk`)
-- Gemini API key (optional, for image generation — `nia config set gemini_api_key ...`)
+- Gemini API key (optional, for image generation and Gemini models — `nia config set gemini_api_key ...`)
 - OpenAI API key (optional, for image generation — `nia config set openai_api_key ...`)
 
 ## Updating

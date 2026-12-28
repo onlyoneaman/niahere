@@ -58,13 +58,13 @@ channels:
   telegram:
     enabled: true
     bot_token: ...
-    chat_id: 823887567
+    chat_id: 123456789
     open: false
   slack:
     enabled: true
     bot_token: xoxb-...
     app_token: xapp-...
-    dm_user_id: U06PBA2P680
+    dm_user_id: U0123456789
 ```
 
 Env vars override config: `DATABASE_URL`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_CHANNEL_ID`, `GEMINI_API_KEY`, `OPENAI_API_KEY`, `LOG_LEVEL`, `TWILIO_SID`, `TWILIO_SECRET`, `TWILIO_AUTH_TOKEN`, `PHONE_FROM_NUMBER`, `PRIMARY_PHONE_USER`, `PUBLIC_BASE_URL`, `PHONE_PORT`, `PHONE_ALLOWLIST`, `PHONE_VOICE`, `PHONE_REALTIME_MODEL`, `SMS_FROM_NUMBER`, `WHATSAPP_FROM_NUMBER`.
@@ -81,7 +81,7 @@ npm run typecheck      # TypeScript type check only
 bun run dev            # Run daemon in foreground
 ```
 
-Test isolation: tests set `NIA_HOME` env var to a temp dir and call `resetConfig()` in cleanup. DB tests use a shared `tests/db/setup.ts` that auto-creates a `niahere_test` database and points config at it.
+Test isolation: tests set `NIA_HOME` env var to a temp dir and call `resetConfig()` in cleanup. DB tests use a shared `tests/db/setup.ts` that auto-creates a `niahere_test` database and points config at it. Any test that reaches the database must call `setupTestDb()`; under `bun test` a connection to a database not named `*_test` is refused.
 
 **Keep tests up to date.** When adding, changing, or removing functionality, add, update, or remove the corresponding tests. Good test coverage is expected — don't skip tests for new code paths.
 
