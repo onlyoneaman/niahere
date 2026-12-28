@@ -248,12 +248,22 @@ describe("codex continuity", () => {
   const home = mkdtempSync(join(tmpdir(), "codexhome-"));
   const uuid = "019cb324-07cb-7693-8874-1e741f2e147f";
   const day = new Date("2026-08-15T10:00:00Z");
+  // canResume reads the real clock, so its fixture has to be written against
+  // one too. A rollout pinned to a fixed date only stays inside the window for
+  // a week after someone writes the test.
+  const live = "019cb324-07cb-7693-8874-1e741f2e1480";
 
   beforeAll(() => {
     process.env.CODEX_HOME = home;
     const dir = join(home, "sessions", "2026", "08", "15");
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, `rollout-2026-08-15T15-30-08-${uuid}.jsonl`), "{}\n");
+
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const today = join(home, "sessions", String(now.getFullYear()), pad(now.getMonth() + 1), pad(now.getDate()));
+    mkdirSync(today, { recursive: true });
+    writeFileSync(join(today, `rollout-2026-08-15T15-30-08-${live}.jsonl`), "{}\n");
   });
   afterAll(() => {
     delete process.env.CODEX_HOME;
@@ -282,7 +292,7 @@ describe("codex continuity", () => {
 
   test("canResume answers from the rollout store", async () => {
     const backend = new CodexBackend();
-    expect(await backend.canResume(uuid, "/tmp")).toBe(true);
+    expect(await backend.canResume(live, "/tmp")).toBe(true);
     expect(await backend.canResume("019cb324-0000-0000-0000-000000000000", "/tmp")).toBe(false);
   });
 });
