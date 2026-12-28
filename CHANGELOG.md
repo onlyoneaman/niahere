@@ -1,11 +1,12 @@
 # Changelog
 
-## [0.5.15] - 2026-12-28
+## [0.5.16] - 2026-12-28
 
 ### Security
 
 - **Dependencies updated past every known advisory** — this includes the MCP SDK, zod, sharp and cron-parser, plus the indirect packages in the lockfile. `bun audit` went from 146 findings to none.
 - **`config.yaml`, its `.bak` and backup archives were readable by other users on the machine** — they hold API keys, so nia now writes them readable only by their owner. An existing `config.yaml` is tightened the next time nia writes it.
+- **A typo in `config.yaml` could put an API key in the logs** — the parser quotes the lines around the error. nia now reports only the reason and line number.
 
 ### Fixed
 
