@@ -211,6 +211,18 @@ describe("updateRawConfig", () => {
     expect(readFileSync(file, "utf8")).toBe(broken);
   });
 
+  test("does not quote the file, which holds secrets, in the error", () => {
+    writeFileSync(file, "openai_api_key: sk-secret\n  model: [unclosed\n");
+    let caught: unknown;
+    try {
+      updateRawConfig({ model: "default" });
+    } catch (err) {
+      caught = err;
+    }
+    expect(Bun.inspect(caught)).toContain("line 2");
+    expect(Bun.inspect(caught)).not.toContain("sk-secret");
+  });
+
   test("leaves the config and its backup readable only by the owner", () => {
     writeFileSync(file, "openai_api_key: sk-test\n", { mode: 0o644 });
     updateRawConfig({ model: "default" });

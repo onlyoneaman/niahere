@@ -1,4 +1,4 @@
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "fs";
 import { join, basename } from "path";
 import { getNiaHome } from "../utils/paths";
 import { getConfig } from "../utils/config";
@@ -7,7 +7,8 @@ const MAX_BACKUPS = 10;
 
 function getBackupDir(): string {
   const dir = join(getNiaHome(), "backups");
-  mkdirSync(dir, { recursive: true });
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
   return dir;
 }
 
@@ -55,66 +56,58 @@ export async function createBackup(silent = false): Promise<string> {
   const config = getConfig();
   const dbUrl = config.database_url;
   let dbDumped = false;
-  if (dbUrl) {
-    const dumpPath = join(home, "tmp", "db-backup.sql");
-    mkdirSync(join(home, "tmp"), { recursive: true });
-    // Parse URL to avoid exposing password in process list (visible via ps)
-    const url = new URL(dbUrl);
-    const dbName = decodeURIComponent(url.pathname.replace(/^\//, ""));
-    const pgArgs = ["pg_dump", "-f", dumpPath];
-    if (url.hostname) pgArgs.push("-h", url.hostname);
-    if (url.port) pgArgs.push("-p", url.port);
-    if (url.username) pgArgs.push("-U", decodeURIComponent(url.username));
-    if (dbName) pgArgs.push("-d", dbName);
-    const pgEnv: Record<string, string> = { ...process.env } as Record<string, string>;
-    if (url.password) pgEnv.PGPASSWORD = decodeURIComponent(url.password);
-    const sslmode = url.searchParams.get("sslmode");
-    if (sslmode) pgEnv.PGSSLMODE = sslmode;
-    const pg = Bun.spawn(pgArgs, {
+  mkdirSync(join(home, "tmp"), { recursive: true });
+  const staging = mkdtempSync(join(home, "tmp", "backup-"));
+  try {
+    if (dbUrl) {
+      const dumpPath = join(staging, "db-backup.sql");
+      // Parse URL to avoid exposing password in process list (visible via ps)
+      const url = new URL(dbUrl);
+      const dbName = decodeURIComponent(url.pathname.replace(/^\//, ""));
+      const pgArgs = ["pg_dump", "-f", dumpPath];
+      if (url.hostname) pgArgs.push("-h", url.hostname);
+      if (url.port) pgArgs.push("-p", url.port);
+      if (url.username) pgArgs.push("-U", decodeURIComponent(url.username));
+      if (dbName) pgArgs.push("-d", dbName);
+      const pgEnv: Record<string, string> = { ...process.env } as Record<string, string>;
+      if (url.password) pgEnv.PGPASSWORD = decodeURIComponent(url.password);
+      const sslmode = url.searchParams.get("sslmode");
+      if (sslmode) pgEnv.PGSSLMODE = sslmode;
+      const pg = Bun.spawn(pgArgs, {
+        stdout: "pipe",
+        stderr: "pipe",
+        env: pgEnv,
+      });
+      const exitCode = await pg.exited;
+      if (exitCode === 0 && existsSync(dumpPath)) {
+        includes.push("-C", staging, "db-backup.sql");
+        dbDumped = true;
+      } else if (!silent) {
+        const stderr = await new Response(pg.stderr).text();
+        console.log(`  ⚠ db dump skipped: ${stderr.trim() || `exit ${exitCode}`}`);
+      }
+    }
+
+    if (includes.length === 0) {
+      console.log("Nothing to back up.");
+      return "";
+    }
+
+    // Create tar.gz over a file that is already private
+    writeFileSync(outPath, "", { mode: 0o600 });
+    const tar = Bun.spawn(["tar", "czf", outPath, ...includes], {
+      cwd: home,
       stdout: "pipe",
       stderr: "pipe",
-      env: pgEnv,
     });
-    const exitCode = await pg.exited;
-    if (exitCode === 0 && existsSync(dumpPath)) {
-      // Copy to a relative path for tar
-      const relDump = "db-backup.sql";
-      copyFileSync(dumpPath, join(home, relDump));
-      includes.push(relDump);
-      dbDumped = true;
-    } else if (!silent) {
-      const stderr = await new Response(pg.stderr).text();
-      console.log(`  ⚠ db dump skipped: ${stderr.trim() || `exit ${exitCode}`}`);
+    const tarExit = await tar.exited;
+    if (tarExit !== 0) {
+      const stderr = await new Response(tar.stderr).text();
+      unlinkSync(outPath);
+      throw new Error(`tar failed: ${stderr.trim()}`);
     }
-  }
-
-  if (includes.length === 0) {
-    console.log("Nothing to back up.");
-    return "";
-  }
-
-  // Create tar.gz
-  const tar = Bun.spawn(["tar", "czf", outPath, ...includes], {
-    cwd: home,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const tarExit = await tar.exited;
-  if (tarExit !== 0) {
-    const stderr = await new Response(tar.stderr).text();
-    throw new Error(`tar failed: ${stderr.trim()}`);
-  }
-
-  chmodSync(outPath, 0o600);
-
-  // Clean up temp db dump
-  if (dbDumped) {
-    try {
-      unlinkSync(join(home, "db-backup.sql"));
-    } catch {}
-    try {
-      unlinkSync(join(home, "tmp", "db-backup.sql"));
-    } catch {}
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
   }
 
   const size = statSync(outPath).size;

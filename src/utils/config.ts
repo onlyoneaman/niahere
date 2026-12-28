@@ -86,7 +86,7 @@ export function loadConfig(): Config {
     try {
       raw = yaml.load(readFileSync(paths.config, "utf8")) as Record<string, unknown> | null;
     } catch (err) {
-      log.warn({ err, path: paths.config }, "failed to parse config.yaml, using defaults");
+      log.warn({ reason: yamlErrorReason(err), path: paths.config }, "failed to parse config.yaml, using defaults");
     }
   }
 
@@ -311,6 +311,13 @@ export function loadConfig(): Config {
   };
 }
 
+/** A YAMLException's message quotes the lines around the error, which in
+ *  config.yaml can be an API key. Report only the reason and position. */
+function yamlErrorReason(err: unknown): string {
+  if (!(err instanceof yaml.YAMLException)) return "unreadable";
+  return err.mark ? `${err.reason} at line ${err.mark.line + 1}` : err.reason;
+}
+
 /** Read raw config.yaml as a plain object. Returns {} if missing or corrupt. */
 export function readRawConfig(): Record<string, unknown> {
   const { config } = getPaths();
@@ -354,7 +361,7 @@ export function writeRawConfig(raw: Record<string, unknown>): void {
     try {
       yaml.load(readFileSync(config, "utf8"));
     } catch (err) {
-      throw new Error(`${config} is not valid YAML, so it was left unchanged. Fix it and try again.`, { cause: err });
+      throw new Error(`${config} is not valid YAML (${yamlErrorReason(err)}), so it was left unchanged.`);
     }
     const backup = join(dir, "config.yaml.bak");
     copyFileSync(config, backup);
