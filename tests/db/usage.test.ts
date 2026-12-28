@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { getSql, closeDb } from "../../src/db/connection";
-import { runMigrations } from "../../src/db/migrate";
+import { getSql } from "../../src/db/connection";
+import { setupTestDb, teardownTestDb } from "./setup";
 import * as Session from "../../src/db/models/session";
 import * as Message from "../../src/db/models/message";
 import { queryUsage } from "../../src/db/models/usage";
@@ -22,7 +22,7 @@ async function turn(sessionId: string, modelUsage: Record<string, unknown>, crea
 
 describe("queryUsage", () => {
   beforeAll(async () => {
-    await runMigrations();
+    await setupTestDb();
     const sql = getSql();
     await sql`DELETE FROM messages WHERE room = ${ROOM}`;
 
@@ -57,7 +57,7 @@ describe("queryUsage", () => {
 
   afterAll(async () => {
     await getSql()`DELETE FROM messages WHERE room = ${ROOM}`;
-    await closeDb();
+    await teardownTestDb();
   });
 
   const rows = () => queryUsage({ since: new Date("2026-07-01T00:00:00Z"), room: ROOM });

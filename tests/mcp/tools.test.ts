@@ -1,4 +1,5 @@
-import { describe, expect, test, beforeEach, afterEach } from "bun:test";
+import { describe, expect, test, beforeAll, afterAll, beforeEach, afterEach } from "bun:test";
+import { setupTestDb, teardownTestDb } from "../db/setup";
 import { mkdirSync, rmSync, writeFileSync, readFileSync } from "fs";
 import { trackStarted, clearStarted } from "../../src/channels/registry";
 import {
@@ -14,6 +15,9 @@ import {
 import { resetConfig } from "../../src/utils/config";
 
 const TEST_DIR = "/tmp/test-nia-mcp-tools";
+
+beforeAll(setupTestDb);
+afterAll(teardownTestDb);
 
 beforeEach(() => {
   mkdirSync(`${TEST_DIR}/self`, { recursive: true });

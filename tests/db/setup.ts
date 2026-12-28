@@ -34,6 +34,9 @@ export async function setupTestDb(): Promise<void> {
     await admin.end();
   }
 
+  // An earlier file in this process may have left a connection open
+  await closeDb();
+
   // Point config at test DB
   mkdirSync(TEST_HOME, { recursive: true });
   process.env.NIA_HOME = TEST_HOME;

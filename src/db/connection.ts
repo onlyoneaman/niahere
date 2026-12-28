@@ -12,6 +12,9 @@ export function getSql(): ReturnType<typeof postgres> {
       log.error(msg);
       throw new Error(msg);
     }
+    if (process.env.NODE_ENV === "test" && !new URL(url).pathname.endsWith("_test")) {
+      throw new Error("Tests must call setupTestDb(): refusing to open a database whose name does not end in _test.");
+    }
     _sql = postgres(url, { onnotice: () => {} });
   }
   return _sql;
