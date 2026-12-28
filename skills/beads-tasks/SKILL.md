@@ -3,7 +3,7 @@ name: beads-tasks
 description: >
   Persistent task management via Beads CLI (bd). Use when user mentions tasks, todos, issues, or tracking work.
   Check `which bd` first — if missing, offer: `npm install -g @beads/bd`.
-  All commands: run from `$BEATS_DIR` (for example `~/.niahere/beads`) and use `bd <command>`. Always label: `--label project:<project-name>`.
+  All commands: `bd <command>`, from any directory once `BEADS_DIR` is set (`~/.niahere/beads/.beads`). Always label: `--label project:<project-name>`.
   Run `bd --help` or `bd help --all` for available commands. Not for ephemeral in-conversation tracking.
 ---
 
@@ -16,10 +16,10 @@ Global task manager powered by [Beads](https://github.com/steveyegge/beads). Sto
 
 1. Check `which bd` — install if missing.
 2. Ensure `~/.niahere/beads/.beads` exists — `bd init` if not.
-3. Set `BEATS_DIR` to your Beads workspace (for example `~/.niahere/beads`).
-4. All commands: `cd "$BEATS_DIR" && bd <command>`.
+3. Check `echo $BEADS_DIR`. If empty: `export BEADS_DIR="$HOME/.niahere/beads/.beads"`.
+4. Run `bd <command>` from any directory.
 5. Always label with `--label project:<name>`.
-6. Run `cd "$BEATS_DIR" && bd --help` or `bd help --all` for available commands.
+6. Run `bd --help` or `bd help --all` for available commands.
 
 ## Core Commands
 
@@ -111,7 +111,6 @@ session_attached_at=<ISO timestamp>
 Attach a session after starting or identifying it:
 
 ```bash
-cd "$BEATS_DIR"
 bd update <id> --claim
 bd update <id> \
   --set-metadata session_tool=codex \
