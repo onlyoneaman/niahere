@@ -1,5 +1,5 @@
 /**
- * Transcribe a short audio clip via OpenAI's gpt-4o-mini-transcribe.
+ * Transcribe a short audio clip via OpenAI's gpt-transcribe.
  *
  * Used by the WhatsApp channel for voice notes. We accept the raw bytes
  * + MIME (Twilio's WhatsApp voice notes are typically audio/ogg with
@@ -8,7 +8,7 @@
 import { log } from "../../utils/log";
 
 const ENDPOINT = "https://api.openai.com/v1/audio/transcriptions";
-const MODEL = "gpt-4o-mini-transcribe";
+const MODEL = "gpt-transcribe";
 const TIMEOUT_MS = 30_000;
 
 const MIME_TO_FILENAME: Record<string, string> = {
@@ -32,7 +32,7 @@ export async function transcribeAudio(opts: TranscribeOpts): Promise<string> {
   const form = new FormData();
   form.set("file", new Blob([new Uint8Array(opts.data)], { type: opts.mime }), filename);
   form.set("model", MODEL);
-  if (opts.language) form.set("language", opts.language);
+  if (opts.language) form.append("languages[]", opts.language);
   form.set("response_format", "json");
 
   const controller = new AbortController();

@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **Gemini images** — the preview models Nia used are past the shutdown date Google published (25 Jun 2026). Both image skills now use `gemini-nano-banana-3`, with `gemini-3-pro-image` and `gemini-3.1-flash-lite-image` as alternatives.
+- **Models that are being switched off** — calls use `gpt-realtime-2.1` (the old one ends 20 Jan 2027), images use `gpt-image-2.6-sunburst` (10 Feb), and voice notes and call transcripts use `gpt-transcribe` (26 Feb). If your config sets `channels.phone.realtime_model: gpt-realtime`, change it yourself.
+- **Asking Claude during a call** uses Claude Sonnet 5.6.
+- **Codex cost estimates** cover the GPT-6 models.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added

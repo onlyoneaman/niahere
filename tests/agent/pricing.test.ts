@@ -41,6 +41,13 @@ describe("estimateCodexCost", () => {
     expect(estimateCodexCost("gpt-5.6-sol", { inputTokens: -5_000_000, outputTokens: 1_000_000 })).toBeCloseTo(30, 6);
   });
 
+  test("prices the current models", () => {
+    const usage = { inputTokens: 1_000_000, cacheReadInputTokens: 1_000_000, outputTokens: 1_000_000 };
+    expect(estimateCodexCost("gpt-6.3-astra", usage)).toBeCloseTo(48.4, 6);
+    expect(estimateCodexCost("gpt-6.2-sol", usage)).toBeCloseTo(12.1, 6);
+    expect(estimateCodexCost("gpt-6-luna", usage)).toBeCloseTo(0.61, 6);
+  });
+
   test("every published rate discounts cache reads below input", () => {
     for (const [model, rate] of Object.entries(CODEX_RATES)) {
       expect(rate.cachedInput, model).toBeLessThan(rate.input);

@@ -3,7 +3,7 @@ import { canonicalModelName } from "../utils/model-name";
 import { getConfig, resetConfig, updateRawConfig } from "../utils/config";
 
 function printUsage(): void {
-  console.log("Usage: nia model [default|<provider>/<model>]\n  e.g. claude/sonnet, codex/gpt-5.6-sol, gemini. Short names such as sonnet also work.");
+  console.log("Usage: nia model [default|<provider>/<model>]\n  e.g. claude/sonnet, codex/gpt-6.2-sol, gemini. Short names such as sonnet also work.");
 }
 
 export async function modelCommand(argv: string[] = []): Promise<void> {

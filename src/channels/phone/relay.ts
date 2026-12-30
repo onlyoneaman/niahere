@@ -153,7 +153,7 @@ export function createRelay(opts: RelayOpts): RelayHandle {
         audio: {
           input: {
             format: { type: "audio/pcmu" },
-            transcription: { model: "whisper-1" },
+            transcription: { model: "gpt-transcribe" },
             turn_detection: { type: "server_vad", threshold: 0.5, silence_duration_ms: 300 },
           },
           output: {

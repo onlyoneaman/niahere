@@ -54,7 +54,7 @@ const DEFAULTS: Config = {
       enabled: true,
       from_number: null,
       openai_api_key: null,
-      realtime_model: "gpt-realtime",
+      realtime_model: "gpt-realtime-2.1",
       voice: "marin",
     },
     sms: {

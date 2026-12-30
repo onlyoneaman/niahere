@@ -10,13 +10,19 @@ import { errMsg } from "../../utils/errors";
 import { loadIdentity } from "../../chat/identity";
 import { log } from "../../utils/log";
 
+export type MessagesApi = Pick<Anthropic, "messages">;
+
 let _anthropic: Anthropic | null = null;
 function client(): Anthropic {
   if (!_anthropic) _anthropic = new Anthropic();
   return _anthropic;
 }
 
-export async function consultClaude(question: string, callerLabel: string): Promise<string> {
+export async function consultClaude(
+  question: string,
+  callerLabel: string,
+  api?: MessagesApi,
+): Promise<string> {
   const identity = loadIdentity();
   const system = [
     identity,
@@ -28,15 +34,18 @@ export async function consultClaude(question: string, callerLabel: string): Prom
     .join("\n\n");
 
   try {
-    const resp = await client().messages.create({
-      model: "claude-sonnet-4-6",
-      max_tokens: 400,
+    const resp = await (api ?? client()).messages.create({
+      model: "claude-sonnet-5-6",
+      // Thinking counts toward this limit and cannot be turned off on this model.
+      max_tokens: 1500,
+      output_config: { effort: "low" },
       system,
       messages: [{ role: "user", content: question }],
     });
-    const block = resp.content[0];
-    if (block && block.type === "text") return block.text.trim();
-    return "(no answer)";
+    const text = resp.content
+      .find((block) => block.type === "text")
+      ?.text.trim();
+    return text || "(no answer)";
   } catch (err) {
     log.error({ err }, "phone: consult_claude failed");
     return `error consulting Claude: ${errMsg(err)}`;

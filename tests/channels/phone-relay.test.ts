@@ -53,7 +53,7 @@ function build(over: Partial<CallContext> = {}) {
   const relay = createRelay({
     twilioWs,
     openAiKey: "sk-test",
-    model: "gpt-realtime",
+    model: "gpt-realtime-2.1",
     voice: "marin",
     context: ctx(over),
     openAiWsFactory: () => openAi,
@@ -73,6 +73,7 @@ describe("relay session setup", () => {
     expect(update).toBeDefined();
     expect(update.session.instructions).toBe("be brief");
     expect(update.session.audio.output.voice).toBe("marin");
+    expect(update.session.audio.input.transcription.model).toBe("gpt-transcribe");
     // Without an explicit output modality the GA session silently drops audio.
     expect(update.session.output_modalities).toEqual(["audio"]);
   });

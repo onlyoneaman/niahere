@@ -47,7 +47,7 @@ python3 scripts/generate_image.py --no-reference --prompt "your prompt here"
 
 # Specify model and aspect ratio
 python3 scripts/generate_image.py \
-  --model gemini-3-pro-image-preview \
+  --model gemini-3-pro-image \
   --aspect-ratio 9:16 \
   --prompt "your prompt here" \
   --output ~/.niahere/images/
@@ -60,7 +60,7 @@ python3 scripts/generate_image.py \
 | `--prompt` | Default Nia portrait | Image generation prompt |
 | `--reference` | `assets/nia-reference.webp` | Reference image for identity |
 | `--no-reference` | false | Generate without reference |
-| `--model` | `gemini-3.1-flash-image-preview` | Gemini model |
+| `--model` | `gemini-nano-banana-3` | Gemini model |
 | `--aspect-ratio` | `3:4` | Output ratio |
 | `--output` | `~/.niahere/images/` | Output path or directory |
 | `--api-key` | From config.yaml/env | Gemini API key |
@@ -69,9 +69,9 @@ python3 scripts/generate_image.py \
 
 | Model | Quality | Speed | Use When |
 |-------|---------|-------|----------|
-| `gemini-3.1-flash-image-preview` | Good | Fast | Quick iterations |
-| `gemini-3-pro-image-preview` | Best | Slower | Final/hero images |
-| `gemini-2.5-flash-image` | Basic | Fastest | Fallback |
+| `gemini-nano-banana-3` | Good | Fast | Quick iterations |
+| `gemini-3-pro-image` | Best | Slower | Final/hero images |
+| `gemini-3.1-flash-lite-image` | Basic | Fastest | Fallback |
 
 ### Aspect Ratios
 

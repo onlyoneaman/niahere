@@ -62,7 +62,7 @@ channels:
     enabled: true
     from_number: "+13025480697" # Twilio number for voice
     openai_api_key: sk-proj-... # For the Realtime voice loop
-    realtime_model: gpt-realtime
+    realtime_model: gpt-realtime-2.1
     voice: marin # marin | cedar | shimmer | coral | alloy | ash | …
 
   sms:

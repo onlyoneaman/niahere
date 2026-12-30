@@ -31,36 +31,35 @@ Keys are resolved in order: `--api-key` flag > env var (`$OPENAI_API_KEY` / `$GE
 
 ## Providers & Models
 
-| Provider             | Default Model                                    | Alternatives                                                                  |
-| -------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- |
-| **OpenAI** (default) | `gpt-image-2`                                    | `gpt-image-1.5`, `gpt-image-1-mini`                                           |
-| **Gemini**           | `gemini-3.1-flash-image-preview` (Nano Banana 2) | `gemini-3-pro-image-preview` (Nano Banana Pro), `gemini-2.5-flash-image` (GA) |
+| Provider             | Default Model                          | Alternatives                                                         |
+| -------------------- | -------------------------------------- | -------------------------------------------------------------------- |
+| **OpenAI** (default) | `gpt-image-2.6-sunburst`               | `gpt-image-2.6-flare` (faster)                                       |
+| **Gemini**           | `gemini-nano-banana-3` (Nano Banana 3) | `gemini-3-pro-image` (Pro), `gemini-3.1-flash-lite-image` (cheapest) |
 
-`gpt-image-2` (Apr 2026) is the current OpenAI flagship — native reasoning, up to 16 reference images, native 2K. `dall-e-2`/`dall-e-3` were shut off on the API on May 12, 2026.
+`gpt-image-2` shuts down on 10 Feb 2027. The `gpt-image-1` family and the Gemini `-image-preview` models are past their published shutdown dates, so do not rely on them.
 
-## Per-image pricing (May 2026)
+## Per-image pricing (December 2026)
 
-| Model                            | Price                                                                                |
-| -------------------------------- | ------------------------------------------------------------------------------------ |
-| `gpt-image-2`                    | ~$0.006 (low) → $0.053 (medium 1024) → $0.35 (high 4K). Token-based; Batch API −50%. |
-| `gpt-image-1.5`                  | ~20% cheaper than gpt-image-1 across tiers                                           |
-| `gpt-image-1`                    | low $0.011, medium $0.042, high $0.167 (1024²)                                       |
-| `gemini-3-pro-image-preview`     | $0.134 (1K/2K), $0.24 (4K)                                                           |
-| `gemini-3.1-flash-image-preview` | $0.045 (512), $0.067 (1K), $0.101 (2K), $0.151 (4K)                                  |
-| `gemini-2.5-flash-image`         | $0.039 standard, $0.0195 batch                                                       |
+Output only, from the OpenAI and Google pricing pages.
+
+| Model                              | Price                                                                       |
+| ---------------------------------- | --------------------------------------------------------------------------- |
+| `gpt-image-2.6-sunburst`, `-flare` | 1024x1024: $0.025 low, $0.043 medium, $0.053 high, $0.094 xhigh, $0.211 max |
+| `gemini-nano-banana-3`             | $0.034 (1K), $0.050 (2K), $0.113 (4K)                                       |
+| `gemini-3-pro-image`               | $0.134 (1K/2K), $0.24 (4K)                                                  |
 
 ## Quick Reference
 
 ```bash
 SCRIPT="$(dirname "$0")/scripts/generate_image.py"   # or the absolute path under your skills dir
 
-# Basic generation (OpenAI gpt-image-2, default)
+# Basic generation (OpenAI, default)
 python3 $SCRIPT --prompt "A sunset over mountains"
 
 # High quality
 python3 $SCRIPT --prompt "Oil painting of a forest" --quality high
 
-# 2K output (OpenAI gpt-image-2; Gemini 2K via --resolution)
+# 2K output (either provider)
 python3 $SCRIPT --prompt "Detailed cityscape" --resolution 2K
 
 # Aspect ratio
@@ -72,8 +71,8 @@ python3 $SCRIPT --prompt "Add a rainbow to this scene" --reference photo.png
 # Gemini provider
 python3 $SCRIPT --provider gemini --prompt "Watercolor sunset" --aspect-ratio 16:9
 
-# Gemini 4K (use Pro — 3.1 Flash currently ignores 2K/4K and returns ~1K)
-python3 $SCRIPT --provider gemini --model gemini-3-pro-image-preview \
+# Gemini 4K
+python3 $SCRIPT --provider gemini \
   --prompt "Cinematic landscape" --resolution 4K --aspect-ratio 16:9
 
 # Gemini with reference
@@ -94,19 +93,20 @@ python3 $SCRIPT --prompt "A cat" --output /path/to/output/
 | Phone / story   | `9:16`          | Vertical tall |
 | Ultrawide       | `21:9`          | Cinematic     |
 
-OpenAI maps ratios to closest supported size. At `--resolution 1K` (default): `1024x1024`, `1024x1536`, `1536x1024`. At `--resolution 2K`: `2048x2048`, `1536x2048`, `2048x1536` (gpt-image-2 only; dims must be multiples of 16, max ~2048).
+OpenAI maps ratios to closest supported size. At `--resolution 1K` (default): `1024x1024`, `1024x1536`, `1536x1024`. At `--resolution 2K`: `2048x2048`, `1536x2048`, `2048x1536` (dims must be multiples of 16).
 
 ## Resolution (`--resolution`)
 
-- OpenAI: `1K` (default) or `2K` (gpt-image-2 only).
-- Gemini: `1K` (default), `2K`, or `4K`. **Caveat:** `gemini-3.1-flash-image-preview` currently ignores 2K/4K and returns ~1K — use `gemini-3-pro-image-preview` for true 2K/4K.
+- OpenAI: `1K` (default) or `2K`.
+- Gemini: `1K` (default), `2K`, or `4K`.
 
 ## OpenAI Quality (`--quality`)
 
 Applies to all `gpt-image-*` models.
 
 - `auto` (default) — let the model decide
-- `high` — best quality, slower
+- `max`, `xhigh` — most detail, slowest and priciest
+- `high` — high quality, slower
 - `medium` — balanced
 - `low` — fastest, cheapest
 
@@ -136,14 +136,14 @@ Key principles:
 
 ## Provider Selection Guide
 
-| Need                                 | Use                                                          |
-| ------------------------------------ | ------------------------------------------------------------ |
-| General image gen, highest quality   | OpenAI `gpt-image-2`                                         |
-| Budget-friendly                      | OpenAI `gpt-image-1-mini` or Gemini `gemini-2.5-flash-image` |
-| Reference-based identity (same face) | Gemini (better at preserving identity from reference)        |
-| Image editing / inpainting           | OpenAI edit mode (`--reference`)                             |
-| 4K output                            | Gemini `gemini-3-pro-image-preview` (`--resolution 4K`)      |
-| Free tier / no OpenAI key            | Gemini                                                       |
+| Need                                 | Use                                                     |
+| ------------------------------------ | ------------------------------------------------------- |
+| General image gen, highest quality   | OpenAI `gpt-image-2.6-sunburst`                         |
+| Budget-friendly                      | `--quality low` or Gemini `gemini-3.1-flash-lite-image` |
+| Reference-based identity (same face) | Gemini (better at preserving identity from reference)   |
+| Image editing / inpainting           | OpenAI edit mode (`--reference`)                        |
+| 4K output                            | Gemini (`--resolution 4K`)                              |
+| Free tier / no OpenAI key            | Gemini                                                  |
 
 ## Combining with Bella
 

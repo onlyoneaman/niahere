@@ -35,7 +35,7 @@ All config lives in `~/.niahere/config.yaml` with nested channel structure:
 ```yaml
 database_url: postgres://localhost:5432/niahere
 model: claude/sonnet             # provider/model; a bare provider name lets it pick
-fallback_models: [codex/gpt-5.6-sol, gemini]   # optional; tried in order
+fallback_models: [codex/gpt-6.2-sol, gemini]   # optional; tried in order
 timezone: Asia/Calcutta
 log_level: info
 gemini_api_key: ...

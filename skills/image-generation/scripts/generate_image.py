@@ -3,14 +3,14 @@
 General-purpose image generation using OpenAI (default) or Gemini.
 
 Supports:
-  - OpenAI: gpt-image-2 (default), gpt-image-1.5, gpt-image-1-mini
-  - Gemini: gemini-3.1-flash-image-preview (default), gemini-3-pro-image-preview, gemini-2.5-flash-image
+  - OpenAI: gpt-image-2.6-sunburst (default), gpt-image-2.6-flare
+  - Gemini: gemini-nano-banana-3 (default), gemini-3-pro-image, gemini-3.1-flash-lite-image
 
 Usage:
   # OpenAI (default)
   python3 generate_image.py --prompt "A sunset over mountains"
 
-  # OpenAI 2K output (gpt-image-2 only)
+  # OpenAI 2K output
   python3 generate_image.py --prompt "Detailed cityscape" --resolution 2K
 
   # OpenAI with reference image (edit mode)
@@ -20,7 +20,7 @@ Usage:
   python3 generate_image.py --provider gemini --prompt "A sunset over mountains"
 
   # Gemini Pro at 4K
-  python3 generate_image.py --provider gemini --model gemini-3-pro-image-preview \\
+  python3 generate_image.py --provider gemini --model gemini-3-pro-image \\
     --prompt "Cinematic landscape" --resolution 4K --aspect-ratio 16:9
 """
 
@@ -44,8 +44,8 @@ NIA_CONFIG = NIA_HOME / "config.yaml"
 TIMESTAMP_FORMAT = "%Y%m%d_%H%M%S"
 
 # --- Provider defaults ---
-OPENAI_DEFAULT_MODEL = "gpt-image-2"
-GEMINI_DEFAULT_MODEL = "gemini-3.1-flash-image-preview"
+OPENAI_DEFAULT_MODEL = "gpt-image-2.6-sunburst"
+GEMINI_DEFAULT_MODEL = "gemini-nano-banana-3"
 
 DEFAULT_ASPECT_RATIO = "1:1"
 ALLOWED_ASPECT_RATIOS = (
@@ -62,7 +62,7 @@ ALLOWED_ASPECT_RATIOS = (
 )
 
 # OpenAI size mappings per resolution (closest match for aspect ratio).
-# 2K caps at 2048; dims must be multiples of 16. gpt-image-2 only.
+# Dims must be multiples of 16.
 OPENAI_SIZE_MAP_1K = {
     "1:1": "1024x1024",
     "3:4": "1024x1536",
@@ -89,9 +89,9 @@ OPENAI_SIZE_MAP_2K = {
 }
 
 # OpenAI quality options (applies to all gpt-image-* models)
-OPENAI_QUALITIES = ("auto", "high", "medium", "low")
+OPENAI_QUALITIES = ("auto", "max", "xhigh", "high", "medium", "low")
 
-# Resolution choices. OpenAI: 1K|2K (2K requires gpt-image-2). Gemini: 1K|2K|4K.
+# Resolution choices. OpenAI: 1K|2K. Gemini: 1K|2K|4K.
 ALLOWED_RESOLUTIONS = ("1K", "2K", "4K")
 
 
@@ -284,8 +284,6 @@ def generate_gemini(
 
     image_config: dict = {"aspectRatio": aspect_ratio}
     if resolution and resolution != "1K":
-        # gemini-3.1-flash-image-preview currently ignores this and returns ~1K (Google bug);
-        # gemini-3-pro-image-preview honors it. Send anyway so it works once Flash is fixed.
         image_config["imageSize"] = resolution
 
     payload = {
@@ -380,7 +378,7 @@ Examples:
         "--resolution",
         default="1K",
         choices=ALLOWED_RESOLUTIONS,
-        help="Output resolution. OpenAI: 1K|2K (2K needs gpt-image-2). Gemini: 1K|2K|4K (2K/4K reliable on Pro only). Default: 1K.",
+        help="Output resolution. OpenAI: 1K|2K. Gemini: 1K|2K|4K. Default: 1K.",
     )
     parser.add_argument(
         "--n",
@@ -420,8 +418,6 @@ Examples:
         if provider == "openai":
             if args.resolution == "4K":
                 raise SystemExit("OpenAI does not support 4K via this script — use --provider gemini --resolution 4K.")
-            if args.resolution == "2K" and model != "gpt-image-2":
-                raise SystemExit(f"2K is only supported on gpt-image-2 (got --model {model}).")
             size_map = OPENAI_SIZE_MAP_2K if args.resolution == "2K" else OPENAI_SIZE_MAP_1K
             size = size_map.get(args.aspect_ratio, size_map["1:1"])
             images = generate_openai(
