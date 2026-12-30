@@ -223,14 +223,14 @@ describe("playwright profile clone helper", () => {
       writeFileSync(join(primary, "state.txt"), "ready");
       const env = { HOME: home, PLAYWRIGHT_PROFILE_MAX_RUNS: "2" };
 
-      expect(run(["prepare", "--run-id", "old00001"], env).status).toBe(0);
-      expect(run(["prepare", "--run-id", "old00002"], env).status).toBe(0);
-      expect(run(["prepare", "--run-id", "new00003"], env).status).toBe(0);
+      expect(run(["prepare", "--run-id", "zz-first"], env).status).toBe(0);
+      expect(run(["prepare", "--run-id", "mm-second"], env).status).toBe(0);
+      expect(run(["prepare", "--run-id", "aa-third"], env).status).toBe(0);
 
-      expect(existsSync(join(home, ".shared", "playwright-profile-runs", "old00001"))).toBe(false);
-      expect(existsSync(join(home, ".shared", "playwright-profile-runs", ".state", "old00001.env"))).toBe(false);
-      expect(existsSync(join(home, ".shared", "playwright-profile-runs", "old00002"))).toBe(true);
-      expect(existsSync(join(home, ".shared", "playwright-profile-runs", "new00003"))).toBe(true);
+      expect(existsSync(join(home, ".shared", "playwright-profile-runs", "zz-first"))).toBe(false);
+      expect(existsSync(join(home, ".shared", "playwright-profile-runs", ".state", "zz-first.env"))).toBe(false);
+      expect(existsSync(join(home, ".shared", "playwright-profile-runs", "mm-second"))).toBe(true);
+      expect(existsSync(join(home, ".shared", "playwright-profile-runs", "aa-third"))).toBe(true);
     } finally {
       rmSync(home, { recursive: true, force: true });
     }

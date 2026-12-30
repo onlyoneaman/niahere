@@ -313,6 +313,8 @@ prepare_profile() {
 
   seed_primary_if_needed "$primary"
   copy_profile "$primary" "$run_dir"
+  # rsync gives every copy the primary's mtime, and pruning orders by mtime.
+  touch "$run_dir"
   write_state "$run_id" "prepared" "$primary" "$run_dir"
   prune_old_runs "$run_id"
   print_exports "$run_id" "$primary" "$run_dir"

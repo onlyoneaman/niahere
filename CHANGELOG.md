@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Browser profile clean-up** — the `qa` skill could delete a recent profile instead of the oldest, because every copy carried the same timestamp.
+
 ### Changed
 
 - **Gemini images** — the preview models Nia used are past the shutdown date Google published (25 Jun 2026). Both image skills now use `gemini-nano-banana-3`, with `gemini-3-pro-image` and `gemini-3.1-flash-lite-image` as alternatives.
